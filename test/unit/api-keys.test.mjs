@@ -27,12 +27,16 @@ test('keys per user are capped', () => {
 
 test('a key reaches reads only', () => {
   for (const [m, p] of [['GET', '/api/v1/devices/now'], ['GET', '/api/v1/devices/abcd-1/queue'], ['GET', '/media/lib/a.mp3'],
-    ['HEAD', '/media/lib/a.mp3'], ['GET', '/album-art/x.jpg'], ['POST', '/api/v1/db/random-songs']]) {
+    ['HEAD', '/media/lib/a.mp3'], ['GET', '/album-art/x.jpg'], ['POST', '/api/v1/db/random-songs'],
+    ['GET', '/api/v1/stats/summary'], ['GET', '/api/v1/stats/top'], ['GET', '/api/v1/stats/timeseries'],
+    ['GET', '/api/v1/stats/history'], ['GET', '/api/v1/stats/periods']]) {
     assert.ok(isApiKeyRouteAllowed(m, p), `${m} ${p}`);
   }
   for (const [m, p] of [['GET', '/api/v1/api-keys'], ['POST', '/api/v1/api-keys'], ['POST', '/api/v1/devices/command'],
     ['GET', '/api/v1/devices/poll'], ['GET', '/api/v1/devices/guests'], ['DELETE', '/api/v1/devices/abcd-1'],
-    ['GET', '/api/v1/admin/users'], ['POST', '/media/lib/a.mp3'], ['POST', '/api/v1/file-explorer/upload']]) {
+    ['GET', '/api/v1/admin/users'], ['POST', '/media/lib/a.mp3'], ['POST', '/api/v1/file-explorer/upload'],
+    ['POST', '/api/v1/stats/plays'], ['POST', '/api/v1/stats/reset'], ['DELETE', '/api/v1/stats/plays'],
+    ['GET', '/api/v1/stats/export'], ['GET', '/api/v1/admin/stats']]) {
     assert.ok(!isApiKeyRouteAllowed(m, p), `${m} ${p}`);
   }
 });

@@ -45,6 +45,13 @@ const ALLOWED_EXACT = new Set([
   'POST /api/v1/db/metadata',
   'POST /api/v1/db/metadata/batch',
   'POST /api/v1/db/search',
+  // The owner's listening stats, read side only (src/api/stats.js): no
+  // recording plays, deleting, resetting or exporting the raw log.
+  'GET /api/v1/stats/summary',
+  'GET /api/v1/stats/top',
+  'GET /api/v1/stats/timeseries',
+  'GET /api/v1/stats/history',
+  'GET /api/v1/stats/periods',
 ]);
 const ALLOWED_GET_PREFIXES = ['/media/', '/album-art/'];
 const DEVICE_QUEUE = /^\/api\/v1\/devices\/[A-Za-z0-9_-]+\/queue$/;
