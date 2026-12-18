@@ -124,13 +124,7 @@ export function setup(mstream) {
     // Handle Shared Tokens
     if (decoded.shareToken && decoded.shareToken === true) {
       const playlistItem = shared.lookupPlaylist(decoded.playlistId);
-
-      if (
-        req.path !== '/api/v1/download/shared' &&
-        req.path !== '/api/v1/db/metadata' &&
-        req.path.substring(0, 11) !== '/album-art/' &&
-        playlistItem.playlist.indexOf(decodeURIComponent(req.path).slice(7)) === -1
-      ) {
+      if (!sharedRequestAllowed(req, new Set(playlistItem.playlist))) {
         throw new WebError('Authentication Error', 401);
       }
 
@@ -139,6 +133,26 @@ export function setup(mstream) {
 
     next();
   });
+}
+
+// What a share link's token reaches: the playlist's own files (to play or
+// save, one by one or as a zip), their tags, and album art. Nothing else —
+// not other files of the same libraries, not their tags.
+function sharedRequestAllowed(req, files) {
+  if (req.path === '/api/v1/download/shared') { return true; }
+  if (req.path.startsWith('/album-art/')) { return true; }
+  if (req.path === '/api/v1/db/metadata') {
+    return typeof req.body?.filepath === 'string' && files.has(req.body.filepath);
+  }
+  if (req.path === '/api/v1/db/metadata/batch') {
+    return Array.isArray(req.body) && req.body.length > 0 && req.body.every(f => typeof f === 'string' && files.has(f));
+  }
+  if (req.path.startsWith('/media/')) {
+    let file;
+    try { file = decodeURIComponent(req.path.slice(7)); } catch (_) { return false; }
+    return files.has(file);
+  }
+  return false;
 }
 
 // The token slots, in precedence order.

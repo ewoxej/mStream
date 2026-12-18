@@ -4254,7 +4254,10 @@ paths:
     get:
       tags: [Shared Playlists]
       summary: Fetch shared-playlist data
-      description: Returns the playlist contents and a restricted JWT that can only play those tracks.
+      description: >-
+        Returns the playlist contents and a restricted JWT. The token reaches
+        only those files (`/media/…`, `POST /api/v1/db/metadata[/batch]` for
+        them, `GET /api/v1/download/shared`) and album art; anything else is a 401.
       security: []
       parameters:
         - name: playlistId
@@ -4273,9 +4276,37 @@ paths:
                   playlist:
                     type: array
                     items: { type: string }
+                  name: { type: string, nullable: true }
+                  user: { type: string, nullable: true }
+                  expires: { type: integer, nullable: true }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
 
   /api/v1/share:
+    get:
+      tags: [Shared Playlists]
+      summary: List your share links
+      description: The caller's own links, newest first. Track counts, not track lists; tokens are not returned.
+      responses:
+        "200":
+          description: Share links.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  shares:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        playlistId: { type: string }
+                        name: { type: string, nullable: true }
+                        trackCount: { type: integer }
+                        expires: { type: integer, nullable: true }
+                        expired: { type: boolean }
+                        created: { type: string }
+        "401": { $ref: "#/components/responses/Unauthorized" }
     post:
       tags: [Shared Playlists]
       summary: Create a shareable link
@@ -4290,9 +4321,17 @@ paths:
                 playlist:
                   type: array
                   items: { type: string }
+                  minItems: 1
+                  maxItems: 5000
+                  description: Filepaths (`vpath/…`) in the caller's libraries.
                 time:
                   type: integer
+                  maximum: 3650
                   description: Expiry in days. Omit for an eternal link.
+                name:
+                  type: string
+                  maxLength: 200
+                  description: Title shown on the public page.
       responses:
         "200":
           description: Share info.
@@ -4305,12 +4344,34 @@ paths:
                   playlist:
                     type: array
                     items: { type: string }
+                  name: { type: string, nullable: true }
                   user: { type: string }
                   expires:
                     type: integer
                     nullable: true
                   token: { type: string }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "403":
+          description: A file is outside the caller's libraries.
+
+  /api/v1/share/{playlistId}:
+    delete:
+      tags: [Shared Playlists]
+      summary: Revoke a share link
+      description: The link and its token stop working at once. Own links only; an admin may revoke any.
+      parameters:
+        - name: playlistId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Revoked.
+          content:
+            application/json:
+              schema: { type: object }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   # ── File Explorer ────────────────────────────────────────────────────────
 

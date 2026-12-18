@@ -384,8 +384,20 @@ const MSTREAMAPI = (() => {
     return req('GET', mstreamModule.currentServer.host + "api/v1/db/status", false);
   }
 
-  mstreamModule.makeShared =  (playlist, shareTimeInDays) => {
-    return req('POST', mstreamModule.currentServer.host + "api/v1/share", { time: shareTimeInDays, playlist: playlist });
+  // shareTimeInDays: falsy for a link that never expires. name: the page's title.
+  mstreamModule.makeShared =  (playlist, shareTimeInDays, name) => {
+    const body = { playlist: playlist };
+    if (shareTimeInDays) { body.time = shareTimeInDays; }
+    if (name) { body.name = name; }
+    return req('POST', mstreamModule.currentServer.host + "api/v1/share", body);
+  }
+
+  mstreamModule.listShared = () => {
+    return req('GET', mstreamModule.currentServer.host + "api/v1/share", false);
+  }
+
+  mstreamModule.revokeShared = (playlistId) => {
+    return req('DELETE', mstreamModule.currentServer.host + "api/v1/share/" + encodeURIComponent(playlistId), false);
   }
 
   mstreamModule.rateSong =  (filepath, rating) => {

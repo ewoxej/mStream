@@ -212,6 +212,11 @@ export function confirm({ title, text, okLabel = 'Delete', danger = true }) {
 export function showInfo({ title, text, value }) {
   return new Promise((resolve) => app.set({ dialog: { kind: 'info', title, text, value, okLabel: 'Done', resolve } }));
 }
+// A dialog with its own body: Body gets { close(result) } and draws
+// everything under the title, actions included.
+export function showDialog({ title, Body, wide = false }) {
+  return new Promise((resolve) => app.set({ dialog: { kind: 'custom', title, Body, wide, resolve } }));
+}
 
 export function DialogLayer() {
   const d = useStore(app, (s) => s.dialog);
@@ -227,6 +232,14 @@ export function DialogLayer() {
   }, [d]);
   if (!d) { return null; }
   function finish(result) { app.set({ dialog: null }); d.resolve(result); }
+  if (d.kind === 'custom') {
+    return html`<div class="scrim" onMouseDown=${(e) => { if (e.target === e.currentTarget) { finish(null); } }}>
+      <div class=${'dialog' + (d.wide ? ' wide' : '')}>
+        <div class="dialog-title">${d.title}</div>
+        <${d.Body} close=${finish} />
+      </div>
+    </div>`;
+  }
   const submit = (e) => {
     e.preventDefault();
     if (d.kind === 'prompt') { if (value.trim()) { finish(value.trim()); } } else { finish(true); }

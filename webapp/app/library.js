@@ -154,10 +154,15 @@ export async function removeFromPlaylist(name, entry) {
   invalidate(`pl:${name}`);
 }
 
-export async function shareTracks(tracks, days = 14) {
-  const res = await MSTREAMAPI.makeShared(tracks.map((t) => t.filepath), days);
-  return new URL('shared/' + res.playlistId, location.href.split('#')[0]).href;
+// Share links: a public page that plays (and saves) these tracks and
+// nothing else. days: null for a link that never expires.
+export const shareUrl = (playlistId) => new URL('shared/' + playlistId, location.href.split('#')[0]).href;
+export async function shareTracks(tracks, days = 14, name = '') {
+  const res = await MSTREAMAPI.makeShared(tracks.map((t) => t.filepath), days, name);
+  return { ...res, url: shareUrl(res.playlistId) };
 }
+export const sharedLinks = async () => (await MSTREAMAPI.listShared()).shares || [];
+export const revokeShared = (playlistId) => MSTREAMAPI.revokeShared(playlistId);
 
 // ── Peers (federation: a paired server's library, through ours) ─────────
 

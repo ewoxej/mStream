@@ -3,7 +3,7 @@ import { html, useEffect, useState } from '../vendor/preact-htm.js';
 import { app, useStore, href, go } from '../store.js';
 import * as lib from '../library.js';
 import * as P from '../player.js';
-import { Btn, Header, Cover, Empty, Spinner, TrackTable, useAsync, prompt, confirm, showInfo, openMenu, trackMenuItems } from '../ui.js';
+import { Btn, IconBtn, Header, Cover, Empty, Spinner, Seg, TrackTable, useAsync, prompt, confirm, showInfo, showDialog, openMenu, trackMenuItems } from '../ui.js';
 import { fmtTime, plural, sumDuration, trackCover } from '../util.js';
 import { parseM3u, resolveM3u, toM3u } from '../m3u.js';
 
@@ -95,13 +95,95 @@ export async function deletePlaylist(name, after) {
   try { await lib.deletePlaylist(name); P.toast(`Deleted “${name}”`); if (after) { after(); } } catch (_) { P.toast('Could not delete the playlist', 'error'); }
 }
 
-async function share(tracks) {
-  if (!tracks.length) { return; }
-  try {
-    const url = await lib.shareTracks(tracks);
-    showInfo({ title: 'Share link', text: 'Anyone with the link can listen for 14 days.', value: url });
-  } catch (_) { P.toast('Could not create a share link', 'error'); }
+// ── Share links ─────────────────────────────────────────────────────────
+// A public page (webapp/shared/) for one playlist: whoever has the link can
+// play the tracks and save them, and reach nothing else on the server.
+
+const EXPIRY = [
+  { value: 1, label: '1 day' },
+  { value: 7, label: '7 days' },
+  { value: 30, label: '30 days' },
+  { value: 0, label: 'Never' },
+];
+
+function copy(url) {
+  navigator.clipboard?.writeText(url).then(() => P.toast('Link copied', 'success'), () => {});
 }
+
+function ShareBody({ close, tracks, name: initialName }) {
+  const [name, setName] = useState(initialName || '');
+  const [days, setDays] = useState(7);
+  const [busy, setBusy] = useState(false);
+  const [made, setMade] = useState(null);
+  const create = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      setMade(await lib.shareTracks(tracks, days || null, name.trim()));
+    } catch (_) { P.toast('Could not create a share link', 'error'); }
+    setBusy(false);
+  };
+  if (made) {
+    return html`
+      <div class="dialog-text">${made.expires
+        ? `Anyone with the link can listen to and download these ${plural(tracks.length, 'track')} until ${new Date(made.expires * 1000).toLocaleDateString()}.`
+        : `Anyone with the link can listen to and download these ${plural(tracks.length, 'track')}, until you revoke it.`}</div>
+      <input class="copy-field" readonly value=${made.url} onFocus=${(e) => e.currentTarget.select()} />
+      <div class="dialog-note">The link reaches only this playlist, as it is now: tracks added later are not in it. Revoke it in Playlists → Shared links.</div>
+      <div class="dialog-actions">
+        <${Btn} kind="ghost" icon="open_in_new" onClick=${() => window.open(made.url, '_blank', 'noopener')}>Open</${Btn}>
+        <${Btn} icon="content_copy" onClick=${() => copy(made.url)}>Copy</${Btn}>
+        <button type="button" class="btn btn-primary" onClick=${() => close(made)}>Done</button>
+      </div>`;
+  }
+  return html`<form class="share-form" onSubmit=${create}>
+    <label class="field">
+      <span class="micro">TITLE ON THE PAGE</span>
+      <input value=${name} maxLength="200" onInput=${(e) => setName(e.currentTarget.value)} />
+    </label>
+    <div class="field">
+      <span class="micro">LINK WORKS FOR</span>
+      <${Seg} class="wide" options=${EXPIRY} value=${days} onChange=${setDays} />
+    </div>
+    <div class="dialog-note">Anyone with the link can play and download the ${plural(tracks.length, 'track')} of this playlist, and nothing else on the server. No sign-in needed.</div>
+    <div class="dialog-actions">
+      <${Btn} kind="ghost" onClick=${() => close(null)}>Cancel</${Btn}>
+      <button type="submit" class="btn btn-primary" disabled=${busy}>Create link</button>
+    </div>
+  </form>`;
+}
+
+function share(tracks, name) {
+  if (!tracks.length) { return; }
+  showDialog({ title: 'Share playlist', Body: (p) => html`<${ShareBody} ...${p} tracks=${tracks} name=${name} />` });
+}
+
+function SharedLinksBody({ close }) {
+  const [rev, setRev] = useState(0);
+  const state = useAsync(() => lib.sharedLinks(), [rev]);
+  const revoke = async (s) => {
+    try { await lib.revokeShared(s.playlistId); P.toast('Link revoked'); setRev((n) => n + 1); } catch (_) { P.toast('Could not revoke the link', 'error'); }
+  };
+  const links = state.data || [];
+  return html`
+    ${state.loading && !state.data ? html`<${Spinner} />`
+      : links.length ? html`<div class="share-list">${links.map((s) => {
+        const url = lib.shareUrl(s.playlistId);
+        return html`<div class=${'share-row' + (s.expired ? ' expired' : '')}>
+          <div class="share-main">
+            <a class="share-name" href=${url} target="_blank" rel="noopener">${s.name || 'Untitled playlist'}</a>
+            <span class="micro">${plural(s.trackCount, 'track')} · ${s.expired ? 'expired' : s.expires ? 'until ' + new Date(s.expires * 1000).toLocaleDateString() : 'no expiry'}</span>
+          </div>
+          <${IconBtn} icon="content_copy" title="Copy link" onClick=${() => copy(url)} />
+          <${IconBtn} icon="delete_outline" title="Revoke" onClick=${() => revoke(s)} />
+        </div>`;
+      })}</div>`
+        : html`<div class="dialog-text">No share links. Open a playlist and choose Share link.</div>`}
+    <div class="dialog-note">Revoking a link stops it at once, for everyone who has it.</div>
+    <div class="dialog-actions"><button type="button" class="btn btn-primary" onClick=${() => close(null)}>Done</button></div>`;
+}
+
+const sharedLinks = () => showDialog({ title: 'Shared links', Body: SharedLinksBody, wide: true });
 
 export function Playlists() {
   const playlists = useStore(app, (s) => s.playlists);
@@ -109,6 +191,7 @@ export function Playlists() {
   useEffect(() => { lib.refreshPlaylists().finally(() => setLoaded(true)); }, []);
   return html`<div class="screen">
     <${Header} title="Playlists" sub=${`${playlists.length} · STORED ON SERVER`}>
+      <${Btn} icon="link" onClick=${sharedLinks} title="Links you shared, to copy or revoke">Shared links</${Btn}>
       <${Btn} icon="upload" onClick=${importPlaylist} title="Import a playlist from an .m3u / .m3u8 file">Import M3U</${Btn}>
       <${Btn} kind="primary" icon="add" onClick=${newPlaylist}>New playlist</${Btn}>
     </${Header}>
@@ -116,6 +199,7 @@ export function Playlists() {
       ${!loaded && !playlists.length ? html`<${Spinner} />`
         : playlists.length ? html`<div class="grid g5">${playlists.map((name) => html`<a class="tile" href=${href('playlist', name)}
             onContextMenu=${(e) => openMenu(e, [
+              { label: 'Share link…', icon: 'share', onClick: async () => share((await lib.playlistSongs(name)).map((e) => ({ filepath: e.filepath })), name) },
               { label: 'Rename…', icon: 'edit', onClick: () => renamePlaylist(name) },
               { label: 'Delete', icon: 'delete_outline', danger: true, onClick: () => deletePlaylist(name) }])}>
             <${Mosaic} name=${name} />
@@ -145,7 +229,7 @@ export function Playlist({ args }) {
   return html`<div class="screen">
     <${Header} back title=${name}
       sub=${state.data ? `PLAYLIST · ${plural(tracks.length, 'track').toUpperCase()} · ${fmtTime(sumDuration(tracks))}` : 'PLAYLIST'}>
-      <${Btn} icon="share" onClick=${() => share(tracks)} disabled=${!tracks.length}>Share link</${Btn}>
+      <${Btn} icon="share" onClick=${() => share(tracks, name)} disabled=${!tracks.length}>Share link</${Btn}>
       <${Btn} icon="download" onClick=${() => lib.downloadTracks(tracks)} disabled=${!tracks.length}>.zip</${Btn}>
       <${Btn} icon="more_vert" onClick=${more} title="More" />
       <${Btn} kind="primary" icon="play_arrow" iconSize=${14} onClick=${() => P.playTracks(tracks)} disabled=${!tracks.length}>Play all</${Btn}>

@@ -3,319 +3,310 @@
 
 <head>
   <meta charset="utf-8">
-  <title>mStream Music</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>mStream · Shared playlist</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0d0e0b">
+  <meta name="robots" content="noindex">
 
   <link rel="apple-touch-icon" sizes="180x180" href="../assets/fav/apple-touch-icon.png">
   <link rel="icon" type="image/png" sizes="32x32" href="../assets/fav/favicon-32x32.png">
   <link rel="icon" type="image/png" sizes="16x16" href="../assets/fav/favicon-16x16.png">
-  <link rel="manifest" href="../assets/fav/site.webmanifest">
-  <link rel="mask-icon" href="../assets/fav/safari-pinned-tab.svg" color="#d4a24c">
-  <link rel="shortcut icon" href="../assets/fav/favicon.ico">
-  <meta name="msapplication-TileColor" content="#0d0e0b">
-  <meta name="msapplication-config" content="../assets/fav/browserconfig.xml">
-  <meta name="theme-color" content="#ffffff">
+  <link rel="stylesheet" href="../assets/fonts/plex.css">
 
-  <!-- This empty script tag gets replaced with a preloaded variable 'sharedPlaylist' -->
+  <!-- This empty script tag gets replaced with a preloaded variable 'sharedPlaylist':
+       { token, playlist: [filepath…], name, user, expires } -->
   <script></script>
 
-  <!-- iziToast -->
-  <script src="../assets/js/lib/izi-toast.js"></script>
-  <link rel="stylesheet" href="../assets/css/izi-toast.css">
-
-  <!-- Materialize for Styling-->
-  <link rel="stylesheet" href="../assets/css/materialize.css">
-
-  <!-- Dependencies -->
-  <script src="../assets/js/lib/vue2.js"></script>
-
-  <!-- mStream Player -->
-  <script src="../assets/js/mstream.player.js"></script>
+  <!-- A public page for one shared playlist. The link's token reaches only
+       the files of this playlist (and their tags and covers): see
+       sharedRequestAllowed in src/api/auth.js. -->
   <style>
-    .row-mod {
-      margin-bottom: 0px !important;
+    :root {
+      --bg: #0d0e0b; --panel: #121410; --card: #181a15; --chip: #20231c; --chip-2: #292c23;
+      --border: #2a2d24; --tx: #f4f4ee; --tx2: #aeb0a0; --tx3: #7f8274;
+      --accent: #d4a24c; --accent-alt: #e2b567; --on-accent: #170f03;
+      --state: #9fd18b; --state-12: rgba(159, 209, 139, .12); --danger: #e0685f;
+      --sans: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      --mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+      color-scheme: dark;
     }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; background: var(--bg); color: var(--tx); font-family: var(--sans); -webkit-font-smoothing: antialiased; }
+    body { font-size: 13.5px; padding-bottom: 96px; }
+    a { color: inherit; text-decoration: none; }
+    button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+    svg { display: block; flex: none; fill: currentColor; }
+    .micro { font-family: var(--mono); font-size: 10.5px; letter-spacing: .1em; color: var(--tx3); text-transform: uppercase; }
+    .micro.accent { color: var(--accent); }
 
-    .pointer {
-      cursor: pointer;
-    }
+    .wrap { max-width: 980px; margin: 0 auto; padding: 32px 24px; }
+    .head { display: flex; gap: 24px; align-items: flex-end; margin-bottom: 28px; }
+    .cover { width: 168px; height: 168px; border-radius: 12px; background: var(--card); overflow: hidden; flex: none; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; box-shadow: inset 0 0 0 1px var(--border); }
+    .cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .cover.one img { grid-column: 1 / 3; grid-row: 1 / 3; }
+    .cover .ph { grid-column: 1 / 3; grid-row: 1 / 3; display: flex; align-items: center; justify-content: center; color: var(--tx3); }
+    .head-text { min-width: 0; flex: 1; }
+    h1 { font-size: 30px; line-height: 1.15; margin: 6px 0 8px; font-weight: 600; overflow-wrap: anywhere; }
+    .sub { color: var(--tx2); font-size: 13px; }
+    .actions { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+    .btn { height: 38px; padding: 0 14px; border-radius: 9px; display: inline-flex; align-items: center; gap: 8px; font-size: 13px; white-space: nowrap; }
+    .btn-primary { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+    .btn-primary:hover { background: var(--accent-alt); }
+    .btn-outline { box-shadow: inset 0 0 0 1px var(--border); color: var(--tx2); }
+    .btn-outline:hover { background: var(--chip); color: var(--tx); }
 
-    .playing {
-      background-color: #E6EBFA !important;
-    }
+    .list { border-top: 1px solid var(--border); }
+    .row { display: grid; grid-template-columns: 36px 40px minmax(0, 1fr) minmax(0, .8fr) 56px 36px; align-items: center; gap: 12px; padding: 6px 8px; border-bottom: 1px solid var(--border); border-radius: 8px; cursor: pointer; }
+    .row:hover { background: var(--panel); }
+    .row.on { background: var(--state-12); }
+    .row.on .t { color: var(--state); }
+    .row.err { opacity: .5; }
+    .n { font-family: var(--mono); font-size: 11px; color: var(--tx3); text-align: center; }
+    .row:hover .n span, .row.on .n span { display: none; }
+    .n svg { display: none; margin: 0 auto; color: var(--tx); }
+    .row:hover .n svg, .row.on .n svg { display: block; }
+    .thumb { width: 40px; height: 40px; border-radius: 6px; background: var(--card); object-fit: cover; }
+    .t, .a, .al { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .t { font-weight: 500; }
+    .a, .al { color: var(--tx3); font-size: 12.5px; }
+    .dur { font-family: var(--mono); font-size: 11px; color: var(--tx3); text-align: right; }
+    .dl { width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: var(--tx3); }
+    .dl:hover { background: var(--chip); color: var(--tx); }
 
-    .aa-card {
-      max-width: 220px;
-      margin-left: auto;
-      margin-right: auto;
-    }
+    .bar { position: fixed; left: 0; right: 0; bottom: 0; height: 80px; background: var(--panel); border-top: 1px solid var(--border); display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 16px; padding: 0 20px; }
+    .bar[hidden] { display: none; }
+    .now { display: flex; gap: 12px; align-items: center; min-width: 0; }
+    .now img { width: 48px; height: 48px; border-radius: 6px; background: var(--card); object-fit: cover; }
+    .now-text { min-width: 0; }
+    .ctrls { display: flex; flex-direction: column; align-items: center; gap: 6px; width: min(460px, 44vw); }
+    .ctrl-row { display: flex; align-items: center; gap: 14px; }
+    .ib { width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--tx2); }
+    .ib:hover { color: var(--tx); background: var(--chip); }
+    .ib.play { width: 40px; height: 40px; background: var(--tx); color: var(--bg); }
+    .ib.play:hover { background: #fff; }
+    .seek { display: flex; align-items: center; gap: 10px; width: 100%; }
+    .seek .micro { width: 40px; text-align: center; letter-spacing: 0; }
+    .track { position: relative; flex: 1; height: 4px; border-radius: 2px; background: var(--chip-2); cursor: pointer; }
+    .track::before { content: ''; position: absolute; inset: -8px 0; }
+    .fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent); border-radius: 2px; width: 0; }
+    .vol { justify-self: end; display: flex; align-items: center; gap: 8px; }
+    .vol input { width: 100px; accent-color: var(--accent); }
+    .msg { padding: 80px 24px; text-align: center; color: var(--tx2); }
+    .foot { margin-top: 28px; text-align: center; }
 
-    .playError {
-      background-color: lightcoral !important;
-    }
-
-    .aux-button-active{
-      fill:rgb(102, 132, 178) !important;
-      color: rgb(102, 132, 178) !important;
-    }
-
-    .playlist-text {
-      width: calc(100% - 25px);
-      display: inline-block;
-    }
-
-    .secondary-content {
-      height: 100%;
-    }
-
-    .progress {
-      margin-top: 30px;
-      padding-top: 11px
-    }
-
-    .no-margin {
-      margin: 0;
-    }
-
-    .button-block {
-      margin-top: 8px;
-      width: 222px;
-      display: flex;
-
-    }
-
-    .volume {
-      width: 100px;
-      margin-bottom: 0px;
-      margin-top: 7px;
-      margin-right: 6px;
-    }
-
-    .margin-lr {
-      margin-left: 2px;
-      margin-right: 2px;
-    }
-
-    .progress-wrapper {
-      padding-top: 10px;
-    }
-
-    .dark-toggle {
-      position: absolute;
-      top: 12px;
-      right: 12px;
-      cursor: pointer;
-      z-index: 10;
-      background: none;
-      border: none;
-      padding: 4px;
-    }
-
-    /* Dark Mode */
-    body.dark-mode {
-      background-color: #121212;
-      color: #e0e0e0;
-    }
-
-    body.dark-mode .card {
-      background-color: #1e1e1e;
-      color: #e0e0e0;
-    }
-
-    body.dark-mode .card .card-action {
-      border-color: #333;
-    }
-
-    body.dark-mode .card-action svg path:not([fill="none"]) {
-      fill: #e0e0e0;
-    }
-
-    body.dark-mode .collection {
-      border-color: #333;
-    }
-
-    body.dark-mode .collection-item {
-      background-color: #1e1e1e;
-      border-color: #333;
-      color: #e0e0e0;
-    }
-
-    body.dark-mode .collection-item svg path:not([fill="none"]) {
-      fill: #e0e0e0;
-    }
-
-    body.dark-mode .playing {
-      background-color: #1a2744 !important;
-    }
-
-    body.dark-mode .playError {
-      background-color: #5c1a1a !important;
-    }
-
-    body.dark-mode .progress {
-      background-color: #333;
-    }
-
-    body.dark-mode h4 {
-      color: #e0e0e0;
-    }
-
-    body.dark-mode .button-block svg path:not([fill="none"]) {
-      fill: #e0e0e0;
-    }
-
-    body.dark-mode .aux-button-active path:not([fill="none"]) {
-      fill: rgb(102, 132, 178) !important;
+    @media (max-width: 700px) {
+      .wrap { padding: 20px 14px; }
+      .head { flex-direction: column; align-items: flex-start; gap: 16px; }
+      .cover { width: 128px; height: 128px; }
+      h1 { font-size: 24px; }
+      .row { grid-template-columns: 28px 40px minmax(0, 1fr) 36px; }
+      .row .al, .row .dur { display: none; }
+      .bar { grid-template-columns: minmax(0, 1fr) auto; }
+      .ctrls { width: auto; }
+      .seek, .vol { display: none; }
     }
   </style>
-  <script>
-    // Apply saved dark mode preference before render to prevent flash
-    if (localStorage.getItem('mstream-dark-mode') === 'true') {
-      document.documentElement.style.backgroundColor = '#121212';
-    }
-  </script>
 </head>
 
 <body>
-  <script>
-    const sunPath = 'M6.76 4.84l-1.8-1.79-1.41 1.41 1.79 1.79 1.42-1.41zM4 10.5H1v2h3v-2zm9-9.95h-2V3.5h2V.55zm7.45 3.91l-1.41-1.41-1.79 1.79 1.41 1.41 1.79-1.79zm-3.21 13.7l1.79 1.8 1.41-1.41-1.8-1.79-1.4 1.4zM20 10.5v2h3v-2h-3zm-8-5c-3.31 0-6 2.69-6 6s2.69 6 6 6 6-2.69 6-6-2.69-6-6-6zm-1 16.95h2V19.5h-2v2.95zm-7.45-3.91l1.41 1.41 1.79-1.8-1.41-1.41-1.79 1.8z';
-    const moonPath = 'M9.37 5.51A7.35 7.35 0 0 0 9.1 7.5c0 4.08 3.32 7.4 7.4 7.4.68 0 1.35-.09 1.99-.27A7.014 7.014 0 0 1 12 19c-3.86 0-7-3.14-7-7 0-2.93 1.81-5.45 4.37-6.49zM12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.389 5.389 0 0 1-4.4 2.26 5.403 5.403 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1z';
+  <div class="wrap" id="page"></div>
 
-    function applyDarkMode(isDark) {
-      document.body.classList.toggle('dark-mode', isDark);
-      document.documentElement.style.backgroundColor = isDark ? '#121212' : '';
-      const pathEl = document.getElementById('dark-toggle-path');
-      if (pathEl) {
-        pathEl.setAttribute('d', isDark ? sunPath : moonPath);
-        document.getElementById('dark-toggle-icon').querySelector('path:not([fill="none"])').style.fill = isDark ? '#e0e0e0' : '';
-      }
-    }
-
-    function toggleDarkMode() {
-      const isDark = !document.body.classList.contains('dark-mode');
-      localStorage.setItem('mstream-dark-mode', isDark);
-      applyDarkMode(isDark);
-    }
-
-    // Apply on load
-    if (localStorage.getItem('mstream-dark-mode') === 'true') {
-      document.addEventListener('DOMContentLoaded', () => applyDarkMode(true));
-    }
-  </script>
-  <div id="mstream-player" class="container" style="position:relative;">
-    <div class="dark-toggle" onclick="toggleDarkMode()" title="Toggle dark mode">
-      <svg id="dark-toggle-icon" xmlns="http://www.w3.org/2000/svg" height="24" width="24" viewBox="0 0 24 24"><path d="M0 0h24v24H0z" fill="none"/><path id="dark-toggle-path" d="M9.37 5.51A7.35 7.35 0 0 0 9.1 7.5c0 4.08 3.32 7.4 7.4 7.4.68 0 1.35-.09 1.99-.27A7.014 7.014 0 0 1 12 19c-3.86 0-7-3.14-7-7 0-2.93 1.81-5.45 4.37-6.49zM12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.389 5.389 0 0 1-4.4 2.26 5.403 5.403 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1z"/></svg>
-    </div>
-    <div class="row">
-      <div class="col s12 m4 l3">
-        <div class="card aa-card">
-          <div class="card-image">
-            <img :src="albumArtPath" />
-          </div>
-          <div class="card-action">
-            <div class="row row-mod">
-              <div v-on:click="previousSong" class="col s4 pointer">
-                <svg xmlns="http://www.w3.org/2000/svg" height="28" width="100%" viewBox="0 0 24 24"><path d="M0 0h24v24H0z" fill="none"/><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
-              </div>
-              <div class="col s4 pointer" v-on:click="playPause">
-                <svg v-if="playerStats.playing === false" xmlns="http://www.w3.org/2000/svg" height="28" width="100%" viewBox="0 0 24 24" ><path d="M0 0h24v24H0z" fill="none"/><path d="M8 5v14l11-7z"/></svg>
-                <svg v-else xmlns="http://www.w3.org/2000/svg" height="28" width="100%" viewBox="0 0 24 24" ><path d="M0 0h24v24H0z" fill="none"/><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
-              </div>
-              <div class="col s4 pointer" v-on:click="nextSong">
-                <svg xmlns="http://www.w3.org/2000/svg" height="28" width="100%" viewBox="0 0 24 24"><path d="M0 0h24v24H0z" fill="none"/><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-      <div class="col s12 m8 l9">
-        <div class="card hide-on-small-only">
-          <div class="card-content">
-            <p><b>Title:</b> {{ (meta.title) ? meta.title : '' }}</p>
-            <p><b>Artist:</b> {{ (meta.artist) ? meta.artist : '' }}</p>
-            <p><b>Album:</b> {{ (meta.album) ? meta.album : '' }}</p>
-            <p><b>Year:</b> {{ (meta.year) ? meta.year : '' }}</p>
-          </div>
-        </div>
-        <div class="progress-wrapper">
-          <div class="left">{{currentTime}}</div>
-          <div class="right">{{durationTime}}</div>
-          <div v-on:click.stop="seekTo($event)" class="progress pointer" ref="progressWrapper">
-            <div class="determinate" :style="widthcss"></div>
-          </div>
-        </div>
+  <div class="bar" id="bar" hidden>
+    <div class="now">
+      <img id="now-art" alt="">
+      <div class="now-text">
+        <div class="t" id="now-title"></div>
+        <div class="a" id="now-artist"></div>
       </div>
     </div>
-    <div class="row">
-      <div class="left"><h4 class="no-margin">Now Playing</h4></div>
-      <div class="right button-block">
-          <svg v-if="playerStats.volume === 0" class="pointer margin-lr" v-on:click="toggleMute" xmlns="http://www.w3.org/2000/svg" height="25" viewBox="0 0 24 24" width="25"><path d="M0 0h24v24H0z" fill="none"/><path d="M7 9v6h4l5 5V4l-5 5H7z"/></svg>
-          <svg v-else-if="playerStats.volume < 50" class="pointer margin-lr" v-on:click="toggleMute" xmlns="http://www.w3.org/2000/svg" height="25" viewBox="0 0 24 24" width="25"><path d="M0 0h24v24H0z" fill="none"/><path d="M18.5 12c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM5 9v6h4l5 5V4L9 9H5z"/></svg>
-          <svg v-else class="pointer margin-lr" v-on:click="toggleMute" xmlns="http://www.w3.org/2000/svg" height="25" viewBox="0 0 24 24" width="25"><path d="M0 0h24v24H0z" fill="none"/><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>
-          
-          <div v-on:click.stop="changeVol($event)" class="progress volume pointer" ref="volumeWrapper">
-            <div class="determinate" :style="volWidthCss"></div>
-          </div>
-          
-          <svg class="pointer margin-lr" v-on:click="toggleRepeat" v-bind:class="{ 'aux-button-active': playerStats.shouldLoop }" xmlns="http://www.w3.org/2000/svg" version="1" viewBox="0 0 24 24" width="25" height="25"><path d="M17 2v3H6C4.3 5 3 6.3 3 8v6.813l2-1.626V8c0-.6.4-1 1-1h11v3l5-4-5-4zm4 7.188l-2 1.624V16c0 .6-.4 1-1 1H7v-3l-5 4 5 4v-3h11c1.7 0 3-1.3 3-3V9.187z"/></svg>
-          <svg class="pointer margin-lr" v-on:click="toggleShuffle" v-bind:class="{ 'aux-button-active': playerStats.shuffle }"  xmlns="http://www.w3.org/2000/svg" version="1" viewBox="0 0 24 24" width="25" height="25"><path d="M17 2v3h-2.813c-1.1 0-2.187.588-2.687 1.688L6.594 16.5c-.1.3-.482.5-.782.5H2v2h3.813c1.1 0 2.187-.587 2.687-1.688L13.406 7.5c.1-.3.481-.5.781-.5H17v3l5-4-5-4zM2 5v2h3.813c.3 0 .675.194.875.594l1.718 3.312L9.5 8.687l-1-2C7.9 5.588 6.912 5 5.812 5H2zm9.594 8.094L10.5 15.313l1 2c.5 1 1.488 1.687 2.688 1.687H17v3l5-4-5-4v3h-2.813c-.3 0-.675-.194-.874-.594l-1.72-3.312z"/></svg>
-          <svg class="pointer margin-lr" v-on:click="downloadPlaylist" xmlns="http://www.w3.org/2000/svg" height="25" viewBox="0 0 24 24" width="25"><path d="M0 0h24v24H0z" fill="none"/><path d="M19 12v7H5v-7H3v7c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2v-7h-2zm-6 .67l2.59-2.58L17 11.5l-5 5-5-5 1.41-1.41L11 12.67V3h2z"/></svg>
+    <div class="ctrls">
+      <div class="ctrl-row">
+        <button class="ib" id="prev" title="Previous"><svg width="20" height="20" viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg></button>
+        <button class="ib play" id="play" title="Play"></button>
+        <button class="ib" id="next" title="Next"><svg width="20" height="20" viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg></button>
+      </div>
+      <div class="seek">
+        <span class="micro" id="cur">0:00</span>
+        <div class="track" id="seek"><div class="fill" id="fill"></div></div>
+        <span class="micro" id="dur">0:00</span>
       </div>
     </div>
-    <div class="row">
-      <ul class="collection">
-        <li v-for="(song, index) in playlist" is="playlist-item" :key="index" :index="index" :song="song"></li>
-      </ul> 
+    <div class="vol">
+      <svg width="18" height="18" viewBox="0 0 24 24" style="color:var(--tx3)"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z"/></svg>
+      <input type="range" id="volume" min="0" max="100" value="100" aria-label="Volume">
     </div>
   </div>
 
-  <script src="../assets/js/mstream.vue.player.js"></script>
+  <audio id="audio" preload="none"></audio>
 
-  <!-- Boot Up App -->
   <script>
-    // load the playlist
-    sharedPlaylist.playlist.forEach(item => {
-      const newSong = {
-        url: `../media/${item}?token=${sharedPlaylist.token}`,
-        filepath: item,
-        authToken: sharedPlaylist.token,
-        metadata: {}
+    (function () {
+      const ICON = {
+        play: '<svg width="20" height="20" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>',
+        pause: '<svg width="20" height="20" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>',
+        dl: '<svg width="17" height="17" viewBox="0 0 24 24"><path d="M19 12v7H5v-7H3v7c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2v-7h-2zm-6 .67l2.59-2.58L17 11.5l-5 5-5-5 1.41-1.41L11 12.67V3h2z"/></svg>',
+        note: '<svg width="48" height="48" viewBox="0 0 24 24"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>',
+      };
+      const $ = (id) => document.getElementById(id);
+      const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      const fmt = (sec) => {
+        if (!isFinite(sec) || sec < 0) { return '0:00'; }
+        sec = Math.round(sec);
+        const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = String(sec % 60).padStart(2, '0');
+        return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
       };
 
-      MSTREAMPLAYER.addSong(newSong, true);
+      if (typeof sharedPlaylist === 'undefined' || !sharedPlaylist) {
+        $('page').innerHTML = '<div class="msg">This link does not work.</div>';
+        return;
+      }
 
-      fetch('../api/v1/db/metadata', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          'filepath': item,
-          'token': sharedPlaylist.token
-        })
-      })
-      .then(async (response) => {
-        if (response.ok !== true) {
-          throw new Error(response);
-        }
+      const token = sharedPlaylist.token;
+      const q = 'token=' + encodeURIComponent(token);
+      const fileUrl = (fp) => '../media/' + fp.split('/').map(encodeURIComponent).join('/') + '?' + q;
+      const artUrl = (file) => '../album-art/' + encodeURIComponent(file) + '?compress=s&' + q;
+      const baseName = (fp) => fp.split('/').pop();
 
-        const data = await response.json();
+      const tracks = sharedPlaylist.playlist.map((fp) => ({ filepath: fp, meta: {} }));
+      const audio = $('audio');
+      let current = -1;
 
-        // handle success
-        if (data.metadata) {
-          newSong.metadata = data.metadata;
-            MSTREAMPLAYER.resetCurrentMetadata();
-        }
-      })
-      .catch((error) =>  {
-        console.log(error);
-        // TODO: Don't spam error messages when an entire playlist fails to load
-        iziToast.warning({
-          title: 'Metadata Lookup Failed',
-          position: 'topCenter',
-          timeout: 3500
+      const title = (t) => t.meta.title || baseName(t.filepath).replace(/\.[^.]+$/, '');
+      const artist = (t) => t.meta['artist-display'] || t.meta.artist || '';
+
+      function render() {
+        const covers = [...new Set(tracks.map((t) => t.meta['album-art']).filter(Boolean))].slice(0, 4);
+        const total = tracks.reduce((s, t) => s + (t.meta.duration || 0), 0);
+        const cover = covers.length === 0 ? `<div class="ph">${ICON.note}</div>`
+          : covers.length < 4 ? `<img src="${artUrl(covers[0])}" alt="">`
+            : covers.map((c) => `<img src="${artUrl(c)}" alt="">`).join('');
+        const expires = sharedPlaylist.expires
+          ? `Link works until ${new Date(sharedPlaylist.expires * 1000).toLocaleDateString()}` : '';
+        const sub = [
+          `${tracks.length} track${tracks.length === 1 ? '' : 's'}`,
+          total ? fmt(total) : '',
+          sharedPlaylist.user ? `shared by ${esc(sharedPlaylist.user)}` : '',
+        ].filter(Boolean).join(' · ');
+
+        $('page').innerHTML = `
+          <div class="head">
+            <div class="cover ${covers.length && covers.length < 4 ? 'one' : ''}">${cover}</div>
+            <div class="head-text">
+              <div class="micro accent">Shared playlist</div>
+              <h1>${esc(sharedPlaylist.name || 'Playlist')}</h1>
+              <div class="sub">${sub}</div>
+              <div class="actions">
+                <button class="btn btn-primary" id="play-all">${ICON.play} Play all</button>
+                <a class="btn btn-outline" href="../api/v1/download/shared?${q}" download>${ICON.dl} Download all (.zip)</a>
+              </div>
+            </div>
+          </div>
+          <div class="list">
+            ${tracks.map((t, i) => `
+              <div class="row${i === current ? ' on' : ''}${t.error ? ' err' : ''}" data-i="${i}">
+                <div class="n"><span>${i + 1}</span>${i === current && !audio.paused ? ICON.pause : ICON.play}</div>
+                ${t.meta['album-art'] ? `<img class="thumb" loading="lazy" src="${artUrl(t.meta['album-art'])}" alt="">` : '<div class="thumb"></div>'}
+                <div style="min-width:0">
+                  <div class="t">${esc(title(t))}</div>
+                  <div class="a">${esc(artist(t))}</div>
+                </div>
+                <div class="al">${esc(t.meta.album || '')}</div>
+                <div class="dur">${t.meta.duration ? fmt(t.meta.duration) : ''}</div>
+                <a class="dl" href="${fileUrl(t.filepath)}" download="${esc(baseName(t.filepath))}" title="Download">${ICON.dl}</a>
+              </div>`).join('')}
+          </div>
+          <div class="foot micro">${esc(expires)}${expires ? ' · ' : ''}Streaming from mStream</div>`;
+
+        $('play-all').onclick = () => play(0);
+        document.querySelectorAll('.row').forEach((row) => {
+          row.onclick = (e) => {
+            if (e.target.closest('.dl')) { return; }
+            const i = Number(row.dataset.i);
+            if (i === current) { toggle(); } else { play(i); }
+          };
         });
+      }
+
+      function updateBar() {
+        const t = tracks[current];
+        if (!t) { return; }
+        $('bar').hidden = false;
+        $('now-title').textContent = title(t);
+        $('now-artist').textContent = artist(t);
+        const art = t.meta['album-art'];
+        $('now-art').src = art ? artUrl(art) : '';
+        $('now-art').style.visibility = art ? 'visible' : 'hidden';
+        $('play').innerHTML = audio.paused ? ICON.play : ICON.pause;
+        document.title = `${title(t)} · ${sharedPlaylist.name || 'Shared playlist'}`;
+      }
+
+      function play(i) {
+        if (i < 0 || i >= tracks.length) { return; }
+        current = i;
+        audio.src = fileUrl(tracks[i].filepath);
+        audio.play().catch(() => {});
+        updateBar();
+        render();
+      }
+      function toggle() {
+        if (current < 0) { play(0); return; }
+        if (audio.paused) { audio.play().catch(() => {}); } else { audio.pause(); }
+      }
+
+      $('play').innerHTML = ICON.play;
+      $('play').onclick = toggle;
+      $('prev').onclick = () => (audio.currentTime > 3 ? (audio.currentTime = 0) : play(Math.max(0, current - 1)));
+      $('next').onclick = () => play(current + 1);
+      $('volume').oninput = (e) => { audio.volume = e.target.value / 100; };
+      $('seek').onclick = (e) => {
+        const d = audio.duration || tracks[current]?.meta.duration;
+        if (!d) { return; }
+        const r = e.currentTarget.getBoundingClientRect();
+        audio.currentTime = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * d;
+      };
+      audio.addEventListener('timeupdate', () => {
+        const d = audio.duration || tracks[current]?.meta.duration || 0;
+        $('cur').textContent = fmt(audio.currentTime);
+        $('dur').textContent = fmt(d);
+        $('fill').style.width = d ? (audio.currentTime / d * 100) + '%' : '0';
       });
-    });
+      audio.addEventListener('play', () => { updateBar(); render(); });
+      audio.addEventListener('pause', () => { updateBar(); render(); });
+      audio.addEventListener('ended', () => { if (current + 1 < tracks.length) { play(current + 1); } else { updateBar(); render(); } });
+      audio.addEventListener('error', () => {
+        if (current < 0 || !audio.src) { return; }
+        tracks[current].error = true;
+        if (current + 1 < tracks.length) { play(current + 1); } else { render(); }
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.code === 'Space' && e.target === document.body) { e.preventDefault(); toggle(); }
+      });
+
+      render();
+
+      // Tags for the whole list in one call (500 at a time).
+      (async () => {
+        const files = tracks.map((t) => t.filepath);
+        for (let i = 0; i < files.length; i += 500) {
+          try {
+            const res = await fetch('../api/v1/db/metadata/batch', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'x-access-token': token },
+              body: JSON.stringify(files.slice(i, i + 500)),
+            });
+            if (!res.ok) { throw new Error(res.status); }
+            const data = await res.json();
+            tracks.slice(i, i + 500).forEach((t) => {
+              const m = data[t.filepath];
+              if (m && m.metadata) { t.meta = m.metadata; }
+            });
+          } catch (err) { console.warn('Metadata lookup failed', err); }
+        }
+        render();
+        if (current >= 0) { updateBar(); }
+      })();
+    })();
   </script>
 </body>
+
+</html>
