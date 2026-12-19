@@ -32,8 +32,36 @@
     .share .tr.bad { opacity: .45; }
     .share .ly-empty { padding: 60px 30px; text-align: center; color: var(--tx3); }
     .share .ns-a { display: block; }
+    /* Now Playing (phones): volume under the head, lyrics and download beside the title. */
+    .share .ns-vol { flex: none; margin: -6px 0 0 -8px; padding-right: 6px; }
+    .share .ns-vol .volume { display: flex; margin: 0; }
+    .share .ns-vol .volume .bar { display: block; flex: 1; width: auto; }
+    .share .ns-info .icon-btn { width: 44px; height: 44px; border-radius: 99px; }
+    .share .now-sheet .pb-controls { margin-bottom: 8px; }
+    /* Cover ⇄ lyrics, side by side; the art box shows one at a time. */
+    .share .ns-art { overflow: hidden; display: block; }
+    .share .ns-pages { display: flex; width: 200%; height: 100%; transition: transform .28s var(--ease); }
+    .share .ns-pages.drag { transition: none; }
+    .share .ns-page { flex: 0 0 50%; height: 100%; display: flex; align-items: center; justify-content: center; container-type: size; }
+    .share .ns-ly { width: 100%; height: 100%; overflow-y: auto; scrollbar-width: none; touch-action: pan-y;
+      -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 14%, #000 86%, transparent 100%); mask-image: linear-gradient(180deg, transparent 0, #000 14%, #000 86%, transparent 100%); }
+    .share .ns-ly::-webkit-scrollbar { display: none; }
+    .share .ns-ly .ly-lines { padding: 35% 4px 60%; gap: 4px; }
+    .share .ns-ly .ly-line { font-size: 18px; padding: 4px 6px; }
+    .share .ns-ly .ly-line.cur { font-size: 21px; }
+    .share .ns-ly .ly-plain { padding: 16px 4px; font-size: 15px; }
+    .share .ns-ly-note { display: flex; align-items: center; justify-content: center; text-align: center; color: var(--tx3); -webkit-mask-image: none; mask-image: none; }
+    .share .ns-dots { flex: none; display: flex; justify-content: center; gap: 2px; margin: -8px 0 -6px; }
+    .share .ns-dots button { width: 26px; height: 22px; display: flex; align-items: center; justify-content: center; color: var(--tx3); transition: color .2s; }
+    .share .ns-dots button.on { color: var(--accent); }
+    .share-play { display: contents; }
     .share-msg { padding: 80px 24px; text-align: center; color: var(--tx2); }
     @media (max-width: 760px) {
+      /* Shuffle and Play all: a row of their own, both in mustard. */
+      .share-play { display: flex; gap: 8px; flex: 1 1 100%; }
+      .share-play .btn { flex: 1; justify-content: center; }
+      .share .screen-head .btn.share-shuffle { width: auto; padding: 0 14px; gap: 8px; font-size: 13px; font-weight: 600;
+        background: var(--accent); color: var(--on-accent); box-shadow: none; }
       .share .tr { grid-template-columns: 34px minmax(0, 1fr) 48px 32px; height: 52px; }
       .share .tr.th { height: 34px; }
       .share .c-a, .share .c-al { display: none; }
@@ -335,41 +363,79 @@
       const s = useSt();
       const t = tracks[s.cur];
       const [dy, setDy] = useState(0);
-      // Pull down to close, as in the app.
+      const [dx, setDx] = useState(0);
+      const [page, setPage] = useState(0);   // 0: the cover, 1: the lyrics
+      const art = useRef();
+      // One gesture, its axis picked by the first move: sideways over the cover
+      // or the lyrics turns the page; down anywhere else (not over the lyrics,
+      // which scroll) closes the sheet, as in the app.
       const down = (e) => {
-        if (e.button !== 0 || e.target.closest('button, a, .bar')) { return; }
-        const y0 = e.clientY, t0 = performance.now();
-        let last = 0;
-        const move = (ev) => { last = Math.max(0, ev.clientY - y0); setDy(last); };
+        // Lyric lines are buttons (a tap seeks), but a swipe may start on one.
+        if (e.button !== 0 || (e.target.closest('button, a, .bar') && !e.target.closest('.ns-ly'))) { return; }
+        const inArt = !!e.target.closest('.ns-art');
+        const inLyrics = !!e.target.closest('.ns-ly');
+        const x0 = e.clientX, y0 = e.clientY, t0 = performance.now();
+        let axis = null, lx = 0, ly = 0;
+        const move = (ev) => {
+          const mx = ev.clientX - x0, my = ev.clientY - y0;
+          if (!axis && Math.hypot(mx, my) > 8) {
+            axis = inArt && Math.abs(mx) > Math.abs(my) ? 'x' : inLyrics ? 'none' : 'y';
+          }
+          if (axis === 'x') { lx = mx; setDx(mx); }
+          if (axis === 'y') { ly = Math.max(0, my); setDy(ly); }
+        };
         const up = () => {
           window.removeEventListener('pointermove', move);
           window.removeEventListener('pointerup', up);
           window.removeEventListener('pointercancel', up);
-          if (last > 120 || (last > 40 && last / Math.max(1, performance.now() - t0) > 0.5)) { set({ nowOpen: false }); }
-          setDy(0);
+          const fast = (d) => Math.abs(d) / Math.max(1, performance.now() - t0) > 0.4;
+          // A swipe that ends on a lyric line is not a tap on it.
+          if (axis === 'x' || axis === 'y') {
+            const eat = (ev) => { ev.stopPropagation(); ev.preventDefault(); };
+            window.addEventListener('click', eat, { capture: true, once: true });
+            setTimeout(() => window.removeEventListener('click', eat, { capture: true }), 250);
+          }
+          if (axis === 'x') {
+            const w = art.current?.clientWidth || 300;
+            if ((lx < -w / 4 || (lx < -30 && fast(lx))) && page === 0) { setPage(1); }
+            if ((lx > w / 4 || (lx > 30 && fast(lx))) && page === 1) { setPage(0); }
+            setDx(0);
+          }
+          if (axis === 'y') {
+            if (ly > 120 || (ly > 40 && fast(ly))) { set({ nowOpen: false }); }
+            setDy(0);
+          }
         };
         window.addEventListener('pointermove', move);
         window.addEventListener('pointerup', up);
         window.addEventListener('pointercancel', up);
       };
+      // Past the first or the last page the swipe gives only a little.
+      const pull = (page === 0 && dx > 0) || (page === 1 && dx < 0) ? dx / 4 : dx;
       return html`<div class=${`now-sheet ${dy ? 'drag' : ''}`} onPointerDown=${down} style=${dy ? { transform: `translateY(${dy}px)` } : null}>
         <div class="ns-head">
           <${IconBtn} icon="expand_more" title="Close" size=${24} onClick=${() => set({ nowOpen: false })} />
           <div class="ns-from micro">${TITLE}</div>
           <span class="ns-pad"></span>
         </div>
-        <div class="ns-art">${t ? html`<${Cover} file=${t.meta['album-art']} size="l" cls="ns-cover" />` : html`<div class="ns-cover cover"></div>`}</div>
-        <div class="ns-info"><div class="ns-text">
-          <span class=${`ns-t ${t ? '' : 'muted'}`}>${t ? titleOf(t) : 'Nothing playing'}</span>
-          <span class="ns-a">${t ? subOf(t) : ''}</span>
-        </div></div>
+        <div class="ns-vol"><${Volume} /></div>
+        <div class="ns-art" ref=${art}>
+          <div class=${`ns-pages ${dx ? 'drag' : ''}`} style=${{ transform: `translateX(calc(${-page * 50}% + ${pull}px))` }}>
+            <div class="ns-page">${t ? html`<${Cover} file=${t.meta['album-art']} size="l" cls="ns-cover" />` : html`<div class="ns-cover cover"></div>`}</div>
+            <div class="ns-page"><${SheetLyrics} t=${t} /></div>
+          </div>
+        </div>
+        <div class="ns-dots">${[['album', 'Cover'], ['queue_music', 'Lyrics']].map(([icon, label], i) => html`<button type="button"
+          class=${page === i ? 'on' : ''} title=${label} aria-label=${label} onClick=${() => setPage(i)}><${Icon} name=${icon} size=${14} /></button>`)}</div>
+        <div class="ns-info">
+          <div class="ns-text">
+            <span class=${`ns-t ${t ? '' : 'muted'}`}>${t ? titleOf(t) : 'Nothing playing'}</span>
+            <span class="ns-a">${t ? subOf(t) : ''}</span>
+          </div>
+          ${t ? html`<a class="icon-btn" href=${fileUrl(t.filepath)} download=${baseName(t.filepath)} title="Download this track"><${Icon} name="download" size=${22} /></a>` : null}
+        </div>
         <${Seek} />
         <${Transport} big />
-        <div class="ns-tools">
-          <${IconBtn} icon="queue_music" title="Lyrics" size=${19} onClick=${() => showLyrics(true)} />
-          ${t ? html`<a class="icon-btn" href=${fileUrl(t.filepath)} download=${baseName(t.filepath)} title="Download this track"><${Icon} name="download" size=${19} /></a>` : null}
-          <${Volume} />
-        </div>
       </div>`;
     }
 
@@ -389,8 +455,10 @@
           <${Cover} file=${covers[0]} cls="head-cover" />
           <div class="titles"><span class="micro accent">SHARED PLAYLIST</span><h1>${TITLE}</h1><span class="micro">${sub}</span></div>
           <a class="btn btn-outline" href=${'../api/v1/download/shared?' + Q} download title="Download all (.zip)"><${Icon} name="download" size=${15} />.zip</a>
-          <button type="button" class="btn btn-outline" title="Shuffle" onClick=${() => playAll(true)}><${Icon} name="shuffle" size=${15} />Shuffle</button>
-          <button type="button" class="btn btn-primary" onClick=${() => playAll(false)}><${Icon} name="play_arrow" size=${14} />Play all</button>
+          <div class="share-play">
+            <button type="button" class="btn btn-outline share-shuffle" title="Shuffle" onClick=${() => playAll(true)}><${Icon} name="shuffle" size=${15} />Shuffle</button>
+            <button type="button" class="btn btn-primary" onClick=${() => playAll(false)}><${Icon} name="play_arrow" size=${14} />Play all</button>
+          </div>
         </header>
         <div class="track-table"><div class="tt-scroll">
           <div class="tr th"><span class="c-n">#</span><span class="c-t">TITLE</span><span class="c-a">ARTIST</span><span class="c-al">ALBUM</span><span class="c-d">TIME</span><span class="c-m"></span></div>
@@ -437,22 +505,8 @@
       return out;
     }
 
-    function Synced({ lines }) {
-      const s = useSt();
-      let current = -1;
-      for (let k = 0; k < lines.length && lines[k].t <= s.time + 0.15; k++) { current = k; }
-      const box = useRef();
-      useEffect(() => {
-        const el = box.current?.querySelector('.ly-line.cur');
-        if (el) { box.current.scrollTo({ top: el.offsetTop - box.current.clientHeight / 3, behavior: 'smooth' }); }
-      }, [current]);
-      return html`<div class="ly-scroll" ref=${box}><div class="ly-lines">${lines.map((l, i) => html`<button type="button" key=${i}
-        class=${`ly-line ${i === current ? 'cur' : i < current ? 'past' : ''}`} onClick=${() => { const d = audio.duration || s.dur; if (d > 0) { seekPct(l.t / d); } }}>${l.text}</button>`)}</div></div>`;
-    }
-
-    function LyricsPage() {
-      const s = useSt();
-      const t = tracks[s.cur];
+    // The playing track's lyrics: { loading, data: { lines, plain } | null, error }.
+    function useLyrics(t) {
       const [state, setState] = useState({ loading: true });
       useEffect(() => {
         if (!t) { setState({ loading: false, data: null }); return undefined; }
@@ -462,6 +516,39 @@
           () => { if (alive) { setState({ loading: false, error: true }); } });
         return () => { alive = false; };
       }, [t?.filepath]);
+      return state;
+    }
+
+    // Now Playing's second page: the lyrics in the cover's place.
+    function SheetLyrics({ t }) {
+      const state = useLyrics(t);
+      const d = state.data;
+      const note = (text) => html`<div class="ns-ly ns-ly-note">${text}</div>`;
+      return !t ? note('Lyrics of the playing track show here.')
+        : state.loading ? note('Loading…')
+        : state.error ? note('Could not load the lyrics')
+        : d?.lines?.length ? html`<${Synced} lines=${d.lines} cls="ns-ly" />`
+        : d?.plain ? html`<div class="ns-ly"><div class="ly-plain">${d.plain}</div></div>`
+        : note('No lyrics for this track');
+    }
+
+    function Synced({ lines, cls = 'ly-scroll' }) {
+      const s = useSt();
+      let current = -1;
+      for (let k = 0; k < lines.length && lines[k].t <= s.time + 0.15; k++) { current = k; }
+      const box = useRef();
+      useEffect(() => {
+        const el = box.current?.querySelector('.ly-line.cur');
+        if (el) { box.current.scrollTo({ top: el.offsetTop - box.current.clientHeight / 3, behavior: 'smooth' }); }
+      }, [current]);
+      return html`<div class=${cls} ref=${box}><div class="ly-lines">${lines.map((l, i) => html`<button type="button" key=${i}
+        class=${`ly-line ${i === current ? 'cur' : i < current ? 'past' : ''}`} onClick=${() => { const d = audio.duration || s.dur; if (d > 0) { seekPct(l.t / d); } }}>${l.text}</button>`)}</div></div>`;
+    }
+
+    function LyricsPage() {
+      const s = useSt();
+      const t = tracks[s.cur];
+      const state = useLyrics(t);
       const d = state.data;
       const empty = (title, text) => html`<div class="scroll"><div class="ly-empty"><div class="dialog-title">${title}</div>${text ? html`<p>${text}</p>` : null}</div></div>`;
       return html`<div class="screen">
