@@ -1,11 +1,12 @@
 // Playlists (stored on the server) and one playlist's tracks.
-import { html, useEffect, useState } from '../vendor/preact-htm.js';
+import { html, useEffect, useMemo, useState } from '../vendor/preact-htm.js';
 import { app, useStore, href, go } from '../store.js';
 import * as lib from '../library.js';
 import * as P from '../player.js';
 import { Btn, IconBtn, Header, Cover, Empty, Spinner, Seg, TrackTable, useAsync, prompt, confirm, showInfo, showDialog, openMenu, trackMenuItems } from '../ui.js';
 import { fmtTime, plural, sumDuration, trackCover } from '../util.js';
 import { parseM3u, resolveM3u, toM3u } from '../m3u.js';
+import { useSort, useSorted, SortButton } from '../sort.js';
 
 // 2×2 mosaic of the first distinct covers.
 export function Mosaic({ name }) {
@@ -215,21 +216,25 @@ export function Playlist({ args }) {
   const [rev, setRev] = useState(0);
   const state = useAsync(() => lib.playlistSongs(name), [name, rev]);
   const entries = state.data || [];
-  const tracks = entries.map((e) => ({ filepath: e.filepath, metadata: e.metadata || {}, entry: e }));
+  const sort = useSort('playlist');
+  const inOrder = useMemo(() => entries.map((e, i) => ({ filepath: e.filepath, metadata: e.metadata || {}, entry: e, pos: i + 1 })), [state.data]);
+  // Shown and played as sorted; Export M3U and Share link keep the playlist's own order.
+  const tracks = useSorted(inOrder, sort);
   const remove = async (t) => {
     try { await lib.removeFromPlaylist(name, t.entry); setRev((n) => n + 1); } catch (_) { P.toast('Could not remove the track', 'error'); }
   };
   const more = (e) => openMenu(e, [
     { label: 'Add all to queue', icon: 'queue_music', onClick: () => P.addToQueue(tracks) },
-    { label: 'Export M3U', icon: 'download', onClick: () => saveM3u(name, tracks) },
+    { label: 'Export M3U', icon: 'download', onClick: () => saveM3u(name, inOrder) },
     { label: 'Rename…', icon: 'edit', onClick: () => renamePlaylist(name) },
     'sep',
     { label: 'Delete playlist', icon: 'delete_outline', danger: true, onClick: () => deletePlaylist(name, () => go('pl')) },
   ]);
   return html`<div class="screen">
     <${Header} back title=${name}
-      sub=${state.data ? `PLAYLIST · ${plural(tracks.length, 'track').toUpperCase()} · ${fmtTime(sumDuration(tracks))}` : 'PLAYLIST'}>
-      <${Btn} icon="share" onClick=${() => share(tracks, name)} disabled=${!tracks.length}>Share link</${Btn}>
+      sub=${state.data ? `PLAYLIST · ${plural(tracks.length, 'track').toUpperCase()} · ${fmtTime(sumDuration(tracks))} · ${sort.label}` : 'PLAYLIST'}>
+      <${SortButton} sort=${sort} />
+      <${Btn} icon="share" onClick=${() => share(inOrder, name)} disabled=${!tracks.length}>Share link</${Btn}>
       <${Btn} icon="download" onClick=${() => lib.downloadTracks(tracks)} disabled=${!tracks.length}>.zip</${Btn}>
       <${Btn} icon="more_vert" onClick=${more} title="More" />
       <${Btn} kind="primary" icon="play_arrow" iconSize=${14} onClick=${() => P.playTracks(tracks)} disabled=${!tracks.length}>Play all</${Btn}>

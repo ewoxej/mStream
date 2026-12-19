@@ -118,3 +118,69 @@ export function artistTrackOrder(a, b) {
     || (ma.track ?? Infinity) - (mb.track ?? Infinity)
     || String(a.filepath).localeCompare(String(b.filepath));
 }
+
+// ── Artists with few tracks ─────────────────────────────────────────────
+// Settings → Library: artists with up to `threshold` tracks (0: off) are kept
+// off the Artists and Albums lists, and their tracks gathered under one
+// "Other artists" entry at the end. Mode 'featured' hides only an artist whose
+// every track also counts for an artist that stays (a "A; B" collab or feat.
+// tag), so those tracks are still found there; 'all' hides every such artist.
+
+export const DEFAULT_MINOR = { threshold: 0, mode: 'featured' };
+export const OTHER_NAME = 'Other artists';
+export const OTHER_GROUP = 'other';   // the route param that opens the entry (#/artist/…?group=other)
+
+/** A server album's key, as albumKey gives a track's. */
+export const serverAlbumKey = (a) => `${artistKey(a.name)}|${artistKey(a.album_artist || (a.artists || [])[0])}`;
+
+/**
+ * { hidden: Set of artist keys, hiddenAlbums: Set of album keys, other: the
+ * "Other artists" entry (artistIndex's shape plus `group`) or null }.
+ */
+export function minorArtists(index, prefs) {
+  const threshold = Number(prefs?.threshold) || 0;
+  const mode = prefs?.mode === 'all' ? 'all' : 'featured';
+  const none = { hidden: new Set(), hiddenAlbums: new Set(), other: null };
+  if (threshold <= 0 || !index.size) { return none; }
+
+  const minor = (a) => a.tracks.length <= threshold;
+  const owners = new Map();   // filepath → keys of the artists the track counts for
+  for (const a of index.values()) {
+    for (const t of a.tracks) {
+      if (!owners.has(t.filepath)) { owners.set(t.filepath, []); }
+      owners.get(t.filepath).push(a.key);
+    }
+  }
+  const hidden = new Set();
+  for (const a of index.values()) {
+    if (!minor(a)) { continue; }
+    const covered = (t) => owners.get(t.filepath).some((k) => k !== a.key && !minor(index.get(k)));
+    if (mode === 'all' || a.tracks.every(covered)) { hidden.add(a.key); }
+  }
+  if (!hidden.size) { return none; }
+
+  const seen = new Set();
+  const tracks = [];
+  let art = null;
+  for (const key of hidden) {
+    for (const t of index.get(key).tracks) {
+      if (seen.has(t.filepath)) { continue; }
+      seen.add(t.filepath);
+      tracks.push(t);
+      art = art || t.metadata?.['album-art'] || null;
+    }
+  }
+  // An album stays on the Albums list while any of its tracks counts for a shown artist.
+  const shownAlbums = new Set();
+  for (const a of index.values()) {
+    if (hidden.has(a.key)) { continue; }
+    for (const t of a.tracks) { if (t.metadata?.album) { shownAlbums.add(albumKey(t)); } }
+  }
+  const albums = new Set(tracks.filter((t) => t.metadata?.album).map(albumKey));
+  const hiddenAlbums = new Set([...albums].filter((k) => !shownAlbums.has(k)));
+  return {
+    hidden,
+    hiddenAlbums,
+    other: { key: '', name: OTHER_NAME, group: OTHER_GROUP, tracks, albums, art, artists: hidden.size },
+  };
+}

@@ -17,7 +17,7 @@ import {
 } from '../util.js';
 import { djSummaryChips, djAhead } from './dj.js';
 import { DownloadsCard } from './downloads.js';
-import { useArtistRows, ArtistTile, artistDetail } from './library.js';
+import { useArtistRows, ArtistTile, artistDetail, useShownAlbums, OtherTile, otherHref } from './library.js';
 import { Mosaic } from './playlists.js';
 
 // `card`: which card modes a section has (none = shortcut only, like the app's Settings).
@@ -162,24 +162,30 @@ function AddedCard({ sec, grid }) {
 function AlbumsCard({ sec, grid }) {
   const state = useAsync(() => lib.albums(), []);
   const sort = useSort('albums');
-  const list = useSorted(state.data, sort);
+  const { shown, other } = useShownAlbums(state.data);
+  const sorted = useSorted(shown, sort);
+  // The gathered artists' entry comes last (artist-split.js minorArtists).
+  const list = useMemo(() => (other ? [...sorted, { other }] : sorted), [sorted, other]);
   const body = state.loading && !state.data ? html`<${Spinner} />`
     : !list.length ? html`<${Hint}>No albums yet.</${Hint}>`
-    : grid ? html`<${Tiles}>${list.slice(0, TILES).map((a) => html`<${AlbumTile} album=${a} />`)}</${Tiles}>`
-    : html`${list.slice(0, LIST_ROWS).map((a) => html`<${Row} href=${href('album', a.name, { artist: a.album_artist || '' })}
-        cover=${a.album_art_file} title=${a.name || 'Unknown album'} sub=${a.album_artist || (a.artists || []).join(', ')} trail=${a.year || ''} />`)}
+    : grid ? html`<${Tiles}>${list.slice(0, TILES).map((a) => (a.other ? html`<${OtherTile} other=${a.other} />` : html`<${AlbumTile} album=${a} />`))}</${Tiles}>`
+    : html`${list.slice(0, LIST_ROWS).map((a) => (a.other
+      ? html`<${Row} href=${otherHref()} cover=${a.other.art} title=${a.other.name} sub=${`${a.other.artists} artists · ${a.other.albums.size} albums`} />`
+      : html`<${Row} href=${href('album', a.name, { artist: a.album_artist || '' })}
+        cover=${a.album_art_file} title=${a.name || 'Unknown album'} sub=${a.album_artist || (a.artists || []).join(', ')} trail=${a.year || ''} />`))}
       <${More} rest=${list.length - LIST_ROWS} what="albums" />`;
   return html`<${HomeCard} sec=${sec} caption=${sort.label} count=${state.data?.length} grid=${grid}>${body}</${HomeCard}>`;
 }
 
 function ArtistsCard({ sec, grid }) {
-  const { state, rows } = useArtistRows();
+  const { state, rows, other } = useArtistRows();
   const sort = useSort('artists');
-  const list = useSorted(rows, sort);
+  const sorted = useSorted(rows, sort);
+  const list = useMemo(() => (other ? [...sorted, other] : sorted), [sorted, other]);
   const body = state.loading && !state.data ? html`<${Spinner} />`
     : !list.length ? html`<${Hint}>No artists yet.</${Hint}>`
     : grid ? html`<${Tiles}>${list.slice(0, TILES).map((a) => html`<${ArtistTile} artist=${a} />`)}</${Tiles}>`
-    : html`${list.slice(0, LIST_ROWS).map((a) => html`<${Row} href=${href('artist', a.name)} cover=${a.art} round title=${a.name} sub=${artistDetail(a)} />`)}
+    : html`${list.slice(0, LIST_ROWS).map((a) => html`<${Row} href=${a.link || href('artist', a.name)} cover=${a.art} round title=${a.name} sub=${artistDetail(a)} />`)}
       <${More} rest=${list.length - LIST_ROWS} what="artists" />`;
   return html`<${HomeCard} sec=${sec} caption=${sort.label} count=${state.data?.length} grid=${grid}>${body}</${HomeCard}>`;
 }

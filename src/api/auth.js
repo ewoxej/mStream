@@ -136,10 +136,13 @@ export function setup(mstream) {
 }
 
 // What a share link's token reaches: the playlist's own files (to play or
-// save, one by one or as a zip), their tags, and album art. Nothing else —
-// not other files of the same libraries, not their tags.
+// save, one by one or as a zip), their tags and lyrics, and album art.
+// Nothing else — not other files of the same libraries, not their tags.
 function sharedRequestAllowed(req, files) {
   if (req.path === '/api/v1/download/shared') { return true; }
+  if (req.path === '/api/v1/lyrics') {
+    return typeof req.query?.path === 'string' && files.has(req.query.path.trim().replace(/^\/+/, ''));
+  }
   if (req.path.startsWith('/album-art/')) { return true; }
   if (req.path === '/api/v1/db/metadata') {
     return typeof req.body?.filepath === 'string' && files.has(req.body.filepath);

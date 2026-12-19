@@ -10,6 +10,7 @@ import { connect as connectDevices } from './devices.js';
 import { DeviceStrip } from './devices-ui.js';
 import { initJobs } from './jobs.js';
 import { startPrefetch } from './prefetch.js';
+import { initScrollRestore } from './scroll-restore.js';
 import { Recent, Albums, Album, Artists, Artist, Tracks, Genres, Genre, Favorites, Search } from './screens/library.js';
 import { Home, CustomizeHome } from './screens/home.js';
 import { Playlists, Playlist } from './screens/playlists.js';
@@ -110,6 +111,7 @@ async function boot() {
   restorePlayerPrefs();
   app.set({ playlists: (ping.playlists || []).map((p) => p.name) });
 
+  initScrollRestore();
   render(html`<${App} />`, document.getElementById('app'));
 
   MSTREAMAPI.serverInfo().then((info) => {

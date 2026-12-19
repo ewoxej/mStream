@@ -9,7 +9,7 @@ import * as lib from '../library.js';
 import { Header, Seg, Toggle, Btn, Icon, Plate, confirm, logOut } from '../ui.js';
 import { fmtCount, server } from '../util.js';
 import { stats as prefetchStats } from '../prefetch.js';
-import { DEFAULT_SEPARATORS, DEFAULT_EXCEPTIONS } from '../artist-split.js';
+import { DEFAULT_SEPARATORS, DEFAULT_EXCEPTIONS, OTHER_NAME } from '../artist-split.js';
 import { listApiKeys, createApiKey, revokeApiKey } from '../devices.js';
 
 const TABS = [
@@ -128,6 +128,27 @@ function ArtistSplit() {
     </${Row}>
     <${Row} title="Reset" sub=${`Separators ${DEFAULT_SEPARATORS.join(' ')} and the default names`}>
       <${Btn} icon="restart_alt" onClick=${() => save({ artistSeparators: DEFAULT_SEPARATORS, artistExceptions: DEFAULT_EXCEPTIONS })}>Reset</${Btn}>
+    </${Row}>
+  </${Card}>
+  <${MinorArtists} />`;
+}
+
+// Artists with few tracks kept off the Artists and Albums lists, their tracks
+// gathered under one entry at the end (artist-split.js minorArtists).
+function MinorArtists() {
+  const minor = useStore(app, (x) => x.minorArtists);
+  const save = (patch) => { setPref({ minorArtists: { ...minor, ...patch } }); lib.loadCounts().catch(() => {}); };
+  const off = !(minor.threshold > 0);
+  return html`<${Card} title="Artists with few tracks" note=${`Kept off the Artists and Albums lists. Their tracks are gathered under “${OTHER_NAME}”, at the end of the list.`}>
+    <${Row} title="Hide artists with up to" sub="Tracks, counted as on the Artists page. 0 shows every artist.">
+      <span class="set-num"><input type="number" min="0" max="999" step="1" value=${minor.threshold || 0}
+        onChange=${(e) => save({ threshold: Math.max(0, Math.min(999, Math.floor(Number(e.currentTarget.value) || 0))) })} /> tracks</span>
+    </${Row}>
+    <${Row} title="Which of them" sub=${minor.mode === 'all'
+      ? 'Every artist with that few tracks.'
+      : 'Only an artist whose every track is a collaboration (feat., “A; B”) that also shows under an artist with more tracks.'}>
+      <div class=${off ? 'set-off' : ''}><${Seg} value=${minor.mode} onChange=${(v) => save({ mode: v })}
+        options=${[{ value: 'featured', label: 'Only in features' }, { value: 'all', label: 'All' }]} /></div>
     </${Row}>
   </${Card}>`;
 }

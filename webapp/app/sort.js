@@ -68,6 +68,22 @@ export const SORTS = {
       ...pick(TRACK, ['name', 'artist', 'album', 'year', 'added', 'duration', 'plays']),
     ],
   },
+  // A playlist's tracks: its own order first (rows carry `pos`, 1-based).
+  playlist: {
+    def: { key: 'order', dir: 'asc' },
+    fields: [
+      { key: 'order', label: 'Playlist order', ...num((t) => t.pos || 0, 'First → last', 'Last → first') },
+      ...pick(TRACK, ['name', 'artist', 'album', 'year', 'added', 'duration', 'plays']),
+    ],
+  },
+  // An artist's tracks: by album, then disc and track (`pos` from artistTrackOrder).
+  artistTracks: {
+    def: { key: 'order', dir: 'asc' },
+    fields: [
+      { key: 'order', label: 'Album order', ...num((t) => t.pos || 0, 'First → last', 'Last → first') },
+      ...pick(TRACK, ['name', 'album', 'year', 'added', 'duration', 'plays']),
+    ],
+  },
   genre: { def: { key: 'artist', dir: 'asc' }, fields: pick(TRACK, ['name', 'artist', 'album', 'year', 'added', 'duration', 'plays']) },
   // Folder entries: sub-folders by name (they have nothing else); files as tracks.
   folders: {
@@ -155,11 +171,12 @@ function SortPopover({ fields, value, onChange, onClose, anchor }) {
 }
 
 // The header's "Sort" button with its menu.
-export function SortButton({ sort }) {
+// `label`: the button's text (a header shows outline buttons as icons).
+export function SortButton({ sort, label = 'Sort', kind = 'outline' }) {
   const [open, setOpen] = useState(false);
   const anchor = useRef();
   return html`<div class="pop-anchor" ref=${anchor}>
-    <${Btn} icon="swap_vert" class=${open ? 'on' : ''} onClick=${() => setOpen(!open)} title=${sort.label}>Sort</${Btn}>
+    <${Btn} icon="swap_vert" kind=${kind} class=${open ? 'on' : ''} onClick=${() => setOpen(!open)} title=${sort.label}>${label}</${Btn}>
     ${open ? html`<${SortPopover} fields=${sort.fields} value=${sort.value} onChange=${sort.set} onClose=${() => setOpen(false)} anchor=${anchor} />` : null}
   </div>`;
 }

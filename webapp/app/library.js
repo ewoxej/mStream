@@ -3,7 +3,7 @@
 import { app, createStore } from './store.js';
 import { server } from './util.js';
 import { idbGet, idbSet, idbDelete } from './idb.js';
-import { artistIndex } from './artist-split.js';
+import { artistIndex, minorArtists, serverAlbumKey } from './artist-split.js';
 
 const cache = new Map();
 function cached(key, fn) {
@@ -248,10 +248,13 @@ export async function startScan() {
 export async function loadCounts() {
   // Artists as the pages count them (artist-split.js), not the server's list.
   const [al, ar, ge, st] = await Promise.allSettled([albums(), allSongs(), genres(), dbStatus()]);
-  const { artistSeparators, artistExceptions } = app.get();
+  const { artistSeparators, artistExceptions, minorArtists: minorPrefs } = app.get();
+  // Artists with few tracks kept off the lists count as their one "Other artists" entry.
+  const index = ar.value ? artistIndex(ar.value, artistSeparators, artistExceptions) : null;
+  const groups = index ? minorArtists(index, minorPrefs) : null;
   const counts = {
-    albums: al.value?.length,
-    artists: ar.value ? artistIndex(ar.value, artistSeparators, artistExceptions).size : undefined,
+    albums: al.value ? al.value.filter((a) => !groups?.hiddenAlbums.has(serverAlbumKey(a))).length + (groups?.hiddenAlbums.size ? 1 : 0) : undefined,
+    artists: index ? index.size - groups.hidden.size + (groups.other ? 1 : 0) : undefined,
     genres: ge.value?.length,
     tracks: st.value?.totalFileCount,
   };

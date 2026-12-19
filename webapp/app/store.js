@@ -2,7 +2,7 @@
 // useStore(store, selector) and re-render only when the selected value
 // changes (shallow compare).
 import { useEffect, useRef, useState } from './vendor/preact-htm.js';
-import { DEFAULT_SEPARATORS, DEFAULT_EXCEPTIONS } from './artist-split.js';
+import { DEFAULT_SEPARATORS, DEFAULT_EXCEPTIONS, DEFAULT_MINOR } from './artist-split.js';
 
 export function createStore(initial) {
   let state = initial;
@@ -87,6 +87,8 @@ export const app = createStore({
   // How an artist tag naming several is cut into artists (artist-split.js), and names never cut.
   artistSeparators: Array.isArray(prefs.artistSeparators) ? prefs.artistSeparators : DEFAULT_SEPARATORS,
   artistExceptions: Array.isArray(prefs.artistExceptions) ? prefs.artistExceptions : DEFAULT_EXCEPTIONS,
+  // Artists with few tracks kept off the lists (artist-split.js minorArtists): { threshold, mode }.
+  minorArtists: prefs.minorArtists && typeof prefs.minorArtists === 'object' ? { ...DEFAULT_MINOR, ...prefs.minorArtists } : DEFAULT_MINOR,
   // Library facts filled in after boot (server/ping + counts).
   server: null,
   // What the server offers (its ping): Discover, Sonic Path, Stats, …
@@ -116,7 +118,7 @@ export function savePrefs() {
     localStorage.setItem(LS_KEY, JSON.stringify({
       queueOpen: wideQueueOpen, albumView: s.albumView, artistView: s.artistView, sorts: s.sorts,
       trackCols: s.trackCols, home: s.home, homeFolder: s.homeFolder, sidebar: s.sidebar,
-      prefetchAhead: s.prefetchAhead, artistSeparators: s.artistSeparators, artistExceptions: s.artistExceptions,
+      prefetchAhead: s.prefetchAhead, artistSeparators: s.artistSeparators, artistExceptions: s.artistExceptions, minorArtists: s.minorArtists,
     }));
   } catch (_) { /* private mode */ }
 }

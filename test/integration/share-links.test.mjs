@@ -64,6 +64,8 @@ describe('share links', () => {
     const meta = await json(await call('POST', '/api/v1/db/metadata/batch', share.token, [inList]));
     assert.equal(meta.status, 200);
     assert.ok(meta.body[inList].metadata);
+    // Lyrics: allowed for the playlist's files (a 404 is "none on file").
+    assert.notEqual((await call('GET', `/api/v1/lyrics?path=${encodeURIComponent(inList)}`, share.token)).status, 401);
   });
 
   test('and nothing else', async () => {
@@ -71,6 +73,7 @@ describe('share links', () => {
     assert.equal((await call('POST', '/api/v1/db/metadata', share.token, { filepath: notInList })).status, 401);
     assert.equal((await call('POST', '/api/v1/db/metadata/batch', share.token, [inList, notInList])).status, 401);
     assert.equal((await call('POST', '/api/v1/db/random-songs', share.token, { limit: 1 })).status, 401);
+    assert.equal((await call('GET', `/api/v1/lyrics?path=${encodeURIComponent(notInList)}`, share.token)).status, 401);
     assert.equal((await call('GET', '/api/v1/share', share.token)).status, 401);
   });
 

@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8">
   <title>mStream · Shared playlist</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0d0e0b">
   <meta name="robots" content="noindex">
 
@@ -12,300 +12,483 @@
   <link rel="icon" type="image/png" sizes="32x32" href="../assets/fav/favicon-32x32.png">
   <link rel="icon" type="image/png" sizes="16x16" href="../assets/fav/favicon-16x16.png">
   <link rel="stylesheet" href="../assets/fonts/plex.css">
+  <!-- The web player's own styles: this page is its playlist page, player bar,
+       mini player, Now Playing sheet and lyrics, minus what a guest can't use
+       (library, queue, likes, devices, visualizer). -->
+  <link rel="stylesheet" href="../app/app.css">
 
   <!-- This empty script tag gets replaced with a preloaded variable 'sharedPlaylist':
        { token, playlist: [filepath…], name, user, expires } -->
   <script></script>
 
-  <!-- A public page for one shared playlist. The link's token reaches only
-       the files of this playlist (and their tags and covers): see
-       sharedRequestAllowed in src/api/auth.js. -->
   <style>
-    :root {
-      --bg: #0d0e0b; --panel: #121410; --card: #181a15; --chip: #20231c; --chip-2: #292c23;
-      --border: #2a2d24; --tx: #f4f4ee; --tx2: #aeb0a0; --tx3: #7f8274;
-      --accent: #d4a24c; --accent-alt: #e2b567; --on-accent: #170f03;
-      --state: #9fd18b; --state-12: rgba(159, 209, 139, .12); --danger: #e0685f;
-      --sans: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-      --mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-      color-scheme: dark;
-    }
-    *, *::before, *::after { box-sizing: border-box; }
-    html, body { margin: 0; background: var(--bg); color: var(--tx); font-family: var(--sans); -webkit-font-smoothing: antialiased; }
-    body { font-size: 13.5px; padding-bottom: 96px; }
-    a { color: inherit; text-decoration: none; }
-    button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
-    svg { display: block; flex: none; fill: currentColor; }
-    .micro { font-family: var(--mono); font-size: 10.5px; letter-spacing: .1em; color: var(--tx3); text-transform: uppercase; }
-    .micro.accent { color: var(--accent); }
-
-    .wrap { max-width: 980px; margin: 0 auto; padding: 32px 24px; }
-    .head { display: flex; gap: 24px; align-items: flex-end; margin-bottom: 28px; }
-    .cover { width: 168px; height: 168px; border-radius: 12px; background: var(--card); overflow: hidden; flex: none; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; box-shadow: inset 0 0 0 1px var(--border); }
-    .cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
-    .cover.one img { grid-column: 1 / 3; grid-row: 1 / 3; }
-    .cover .ph { grid-column: 1 / 3; grid-row: 1 / 3; display: flex; align-items: center; justify-content: center; color: var(--tx3); }
-    .head-text { min-width: 0; flex: 1; }
-    h1 { font-size: 30px; line-height: 1.15; margin: 6px 0 8px; font-weight: 600; overflow-wrap: anywhere; }
-    .sub { color: var(--tx2); font-size: 13px; }
-    .actions { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
-    .btn { height: 38px; padding: 0 14px; border-radius: 9px; display: inline-flex; align-items: center; gap: 8px; font-size: 13px; white-space: nowrap; }
-    .btn-primary { background: var(--accent); color: var(--on-accent); font-weight: 600; }
-    .btn-primary:hover { background: var(--accent-alt); }
-    .btn-outline { box-shadow: inset 0 0 0 1px var(--border); color: var(--tx2); }
-    .btn-outline:hover { background: var(--chip); color: var(--tx); }
-
-    .list { border-top: 1px solid var(--border); }
-    .row { display: grid; grid-template-columns: 36px 40px minmax(0, 1fr) minmax(0, .8fr) 56px 36px; align-items: center; gap: 12px; padding: 6px 8px; border-bottom: 1px solid var(--border); border-radius: 8px; cursor: pointer; }
-    .row:hover { background: var(--panel); }
-    .row.on { background: var(--state-12); }
-    .row.on .t { color: var(--state); }
-    .row.err { opacity: .5; }
-    .n { font-family: var(--mono); font-size: 11px; color: var(--tx3); text-align: center; }
-    .row:hover .n span, .row.on .n span { display: none; }
-    .n svg { display: none; margin: 0 auto; color: var(--tx); }
-    .row:hover .n svg, .row.on .n svg { display: block; }
-    .thumb { width: 40px; height: 40px; border-radius: 6px; background: var(--card); object-fit: cover; }
-    .t, .a, .al { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .t { font-weight: 500; }
-    .a, .al { color: var(--tx3); font-size: 12.5px; }
-    .dur { font-family: var(--mono); font-size: 11px; color: var(--tx3); text-align: right; }
-    .dl { width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: var(--tx3); }
-    .dl:hover { background: var(--chip); color: var(--tx); }
-
-    .bar { position: fixed; left: 0; right: 0; bottom: 0; height: 80px; background: var(--panel); border-top: 1px solid var(--border); display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 16px; padding: 0 20px; }
-    .bar[hidden] { display: none; }
-    .now { display: flex; gap: 12px; align-items: center; min-width: 0; }
-    .now img { width: 48px; height: 48px; border-radius: 6px; background: var(--card); object-fit: cover; }
-    .now-text { min-width: 0; }
-    .ctrls { display: flex; flex-direction: column; align-items: center; gap: 6px; width: min(460px, 44vw); }
-    .ctrl-row { display: flex; align-items: center; gap: 14px; }
-    .ib { width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--tx2); }
-    .ib:hover { color: var(--tx); background: var(--chip); }
-    .ib.play { width: 40px; height: 40px; background: var(--tx); color: var(--bg); }
-    .ib.play:hover { background: #fff; }
-    .seek { display: flex; align-items: center; gap: 10px; width: 100%; }
-    .seek .micro { width: 40px; text-align: center; letter-spacing: 0; }
-    .track { position: relative; flex: 1; height: 4px; border-radius: 2px; background: var(--chip-2); cursor: pointer; }
-    .track::before { content: ''; position: absolute; inset: -8px 0; }
-    .fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent); border-radius: 2px; width: 0; }
-    .vol { justify-self: end; display: flex; align-items: center; gap: 8px; }
-    .vol input { width: 100px; accent-color: var(--accent); }
-    .msg { padding: 80px 24px; text-align: center; color: var(--tx2); }
-    .foot { margin-top: 28px; text-align: center; }
-
-    @media (max-width: 700px) {
-      .wrap { padding: 20px 14px; }
-      .head { flex-direction: column; align-items: flex-start; gap: 16px; }
-      .cover { width: 128px; height: 128px; }
-      h1 { font-size: 24px; }
-      .row { grid-template-columns: 28px 40px minmax(0, 1fr) 36px; }
-      .row .al, .row .dur { display: none; }
-      .bar { grid-template-columns: minmax(0, 1fr) auto; }
-      .ctrls { width: auto; }
-      .seek, .vol { display: none; }
+    .app.share { grid-template-columns: minmax(0, 1fr); }
+    .share .screen-head { height: auto; min-height: 64px; padding-top: 12px; padding-bottom: 12px; }
+    .share .head-cover { width: 56px; height: 56px; }
+    .share .tr { grid-template-columns: 52px minmax(0, 2fr) minmax(0, 1.2fr) minmax(0, 1.2fr) 56px 32px; }
+    .share .c-t small { display: none; }
+    .share .c-m a { width: 28px; height: 28px; border-radius: 7px; display: flex; align-items: center; justify-content: center; color: var(--tx3); }
+    .share .c-m a:hover { background: var(--chip-2); color: var(--tx); }
+    .share .tr.bad { opacity: .45; }
+    .share .ly-empty { padding: 60px 30px; text-align: center; color: var(--tx3); }
+    .share .ns-a { display: block; }
+    .share-msg { padding: 80px 24px; text-align: center; color: var(--tx2); }
+    @media (max-width: 760px) {
+      .share .tr { grid-template-columns: 34px minmax(0, 1fr) 48px 32px; height: 52px; }
+      .share .tr.th { height: 34px; }
+      .share .c-a, .share .c-al { display: none; }
+      .share .c-t { display: flex; flex-direction: column; gap: 2px; }
+      .share .c-t span, .share .c-t small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .share .c-t small { display: block; font-weight: 400; font-size: 12px; color: var(--tx3); }
     }
   </style>
 </head>
 
 <body>
-  <div class="wrap" id="page"></div>
+  <div id="app"></div>
 
-  <div class="bar" id="bar" hidden>
-    <div class="now">
-      <img id="now-art" alt="">
-      <div class="now-text">
-        <div class="t" id="now-title"></div>
-        <div class="a" id="now-artist"></div>
-      </div>
-    </div>
-    <div class="ctrls">
-      <div class="ctrl-row">
-        <button class="ib" id="prev" title="Previous"><svg width="20" height="20" viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg></button>
-        <button class="ib play" id="play" title="Play"></button>
-        <button class="ib" id="next" title="Next"><svg width="20" height="20" viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg></button>
-      </div>
-      <div class="seek">
-        <span class="micro" id="cur">0:00</span>
-        <div class="track" id="seek"><div class="fill" id="fill"></div></div>
-        <span class="micro" id="dur">0:00</span>
-      </div>
-    </div>
-    <div class="vol">
-      <svg width="18" height="18" viewBox="0 0 24 24" style="color:var(--tx3)"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z"/></svg>
-      <input type="range" id="volume" min="0" max="100" value="100" aria-label="Volume">
-    </div>
-  </div>
+  <script type="module">
+    import { html, render, useEffect, useMemo, useRef, useState } from '../app/vendor/preact-htm.js';
+    import { ICONS } from '../app/icons.js';
 
-  <audio id="audio" preload="none"></audio>
+    const root = document.getElementById('app');
+    if (typeof sharedPlaylist === 'undefined' || !sharedPlaylist) {
+      root.innerHTML = '<div class="share-msg">This link does not work.</div>';
+      throw new Error('no shared playlist');
+    }
+    const SP = sharedPlaylist;
+    const TOKEN = SP.token;
+    const Q = 'token=' + encodeURIComponent(TOKEN);
+    const TITLE = SP.name || 'Shared playlist';
 
-  <script>
-    (function () {
-      const ICON = {
-        play: '<svg width="20" height="20" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>',
-        pause: '<svg width="20" height="20" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>',
-        dl: '<svg width="17" height="17" viewBox="0 0 24 24"><path d="M19 12v7H5v-7H3v7c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2v-7h-2zm-6 .67l2.59-2.58L17 11.5l-5 5-5-5 1.41-1.41L11 12.67V3h2z"/></svg>',
-        note: '<svg width="48" height="48" viewBox="0 0 24 24"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>',
-      };
-      const $ = (id) => document.getElementById(id);
-      const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-      const fmt = (sec) => {
-        if (!isFinite(sec) || sec < 0) { return '0:00'; }
-        sec = Math.round(sec);
-        const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = String(sec % 60).padStart(2, '0');
-        return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
-      };
+    // ── Helpers ─────────────────────────────────────────────────────────
+    const fileUrl = (fp) => '../media/' + fp.split('/').map(encodeURIComponent).join('/') + '?' + Q;
+    const artUrl = (file, size = 's') => (file ? `../album-art/${encodeURIComponent(file)}?compress=${size}&${Q}` : null);
+    const baseName = (fp) => fp.split('/').pop();
+    const fmt = (sec) => {
+      if (!isFinite(sec) || sec < 0) { return '0:00'; }
+      sec = Math.floor(sec);
+      const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = String(sec % 60).padStart(2, '0');
+      return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
+    };
+    const titleOf = (t) => t.meta.title || baseName(t.filepath).replace(/\.[^.]+$/, '');
+    const artistOf = (t) => t.meta['artist-display'] || t.meta.artist || '';
+    const subOf = (t) => [artistOf(t), t.meta.album].filter(Boolean).join(' · ');
 
-      if (typeof sharedPlaylist === 'undefined' || !sharedPlaylist) {
-        $('page').innerHTML = '<div class="msg">This link does not work.</div>';
-        return;
-      }
+    function Icon({ name, size = 16 }) {
+      return html`<svg class="icon" width=${size} height=${size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"
+        dangerouslySetInnerHTML=${{ __html: ICONS[name] || '' }}></svg>`;
+    }
+    const IconBtn = ({ icon, onClick, title, active = false, size = 16, cls = '' }) => html`<button type="button"
+      class=${`icon-btn ${active ? 'on' : ''} ${cls}`} onClick=${onClick} title=${title} aria-label=${title}><${Icon} name=${icon} size=${size} /></button>`;
+    function Cover({ file, size = 's', cls = '' }) {
+      const [failed, setFailed] = useState(false);
+      useEffect(() => setFailed(false), [file]);
+      const url = !failed && artUrl(file, size);
+      return html`<div class=${'cover ' + cls}>${url ? html`<img src=${url} alt="" onError=${() => setFailed(true)} />` : null}</div>`;
+    }
 
-      const token = sharedPlaylist.token;
-      const q = 'token=' + encodeURIComponent(token);
-      const fileUrl = (fp) => '../media/' + fp.split('/').map(encodeURIComponent).join('/') + '?' + q;
-      const artUrl = (file) => '../album-art/' + encodeURIComponent(file) + '?compress=s&' + q;
-      const baseName = (fp) => fp.split('/').pop();
+    // ── Player ──────────────────────────────────────────────────────────
+    // One <audio>, the playlist in its order, and a play order that shuffle
+    // rearranges. Repeat: off → all → one.
+    const tracks = SP.playlist.map((fp, i) => ({ filepath: fp, i, meta: {} }));
+    const audio = new Audio();
+    audio.preload = 'auto';
 
-      const tracks = sharedPlaylist.playlist.map((fp) => ({ filepath: fp, meta: {} }));
-      const audio = $('audio');
-      let current = -1;
+    const listeners = new Set();
+    const st = {
+      cur: -1, playing: false, time: 0, dur: 0, shuffle: false, repeat: 'off', volume: 100, muted: false,
+      order: tracks.map((_, i) => i), meta: 0, view: 'list', nowOpen: false,
+    };
+    const set = (patch) => { Object.assign(st, patch); listeners.forEach((f) => f()); };
+    function useSt() {
+      const [, tick] = useState(0);
+      // Subscribed after the first paint: catch up on what changed before it.
+      useEffect(() => { const f = () => tick((x) => x + 1); listeners.add(f); f(); return () => listeners.delete(f); }, []);
+      return st;
+    }
 
-      const title = (t) => t.meta.title || baseName(t.filepath).replace(/\.[^.]+$/, '');
-      const artist = (t) => t.meta['artist-display'] || t.meta.artist || '';
+    try {
+      const saved = JSON.parse(localStorage.getItem('mstream-share-player') || '{}');
+      if (Number.isFinite(saved.volume)) { st.volume = saved.volume; }
+      if (saved.repeat) { st.repeat = saved.repeat; }
+    } catch (_) { /* private mode */ }
+    const keep = () => { try { localStorage.setItem('mstream-share-player', JSON.stringify({ volume: st.volume, repeat: st.repeat })); } catch (_) { /* */ } };
+    audio.volume = st.volume / 100;
 
-      function render() {
-        const covers = [...new Set(tracks.map((t) => t.meta['album-art']).filter(Boolean))].slice(0, 4);
-        const total = tracks.reduce((s, t) => s + (t.meta.duration || 0), 0);
-        const cover = covers.length === 0 ? `<div class="ph">${ICON.note}</div>`
-          : covers.length < 4 ? `<img src="${artUrl(covers[0])}" alt="">`
-            : covers.map((c) => `<img src="${artUrl(c)}" alt="">`).join('');
-        const expires = sharedPlaylist.expires
-          ? `Link works until ${new Date(sharedPlaylist.expires * 1000).toLocaleDateString()}` : '';
-        const sub = [
-          `${tracks.length} track${tracks.length === 1 ? '' : 's'}`,
-          total ? fmt(total) : '',
-          sharedPlaylist.user ? `shared by ${esc(sharedPlaylist.user)}` : '',
-        ].filter(Boolean).join(' · ');
+    function shuffled(first) {
+      const rest = tracks.map((_, i) => i).filter((i) => i !== first);
+      for (let i = rest.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]]; }
+      return first >= 0 ? [first, ...rest] : rest;
+    }
 
-        $('page').innerHTML = `
-          <div class="head">
-            <div class="cover ${covers.length && covers.length < 4 ? 'one' : ''}">${cover}</div>
-            <div class="head-text">
-              <div class="micro accent">Shared playlist</div>
-              <h1>${esc(sharedPlaylist.name || 'Playlist')}</h1>
-              <div class="sub">${sub}</div>
-              <div class="actions">
-                <button class="btn btn-primary" id="play-all">${ICON.play} Play all</button>
-                <a class="btn btn-outline" href="../api/v1/download/shared?${q}" download>${ICON.dl} Download all (.zip)</a>
-              </div>
-            </div>
-          </div>
-          <div class="list">
-            ${tracks.map((t, i) => `
-              <div class="row${i === current ? ' on' : ''}${t.error ? ' err' : ''}" data-i="${i}">
-                <div class="n"><span>${i + 1}</span>${i === current && !audio.paused ? ICON.pause : ICON.play}</div>
-                ${t.meta['album-art'] ? `<img class="thumb" loading="lazy" src="${artUrl(t.meta['album-art'])}" alt="">` : '<div class="thumb"></div>'}
-                <div style="min-width:0">
-                  <div class="t">${esc(title(t))}</div>
-                  <div class="a">${esc(artist(t))}</div>
-                </div>
-                <div class="al">${esc(t.meta.album || '')}</div>
-                <div class="dur">${t.meta.duration ? fmt(t.meta.duration) : ''}</div>
-                <a class="dl" href="${fileUrl(t.filepath)}" download="${esc(baseName(t.filepath))}" title="Download">${ICON.dl}</a>
-              </div>`).join('')}
-          </div>
-          <div class="foot micro">${esc(expires)}${expires ? ' · ' : ''}Streaming from mStream</div>`;
+    function play(i) {
+      if (i < 0 || i >= tracks.length) { return; }
+      audio.src = fileUrl(tracks[i].filepath);
+      audio.play().catch(() => {});
+      set({ cur: i, time: 0, dur: tracks[i].meta.duration || 0 });
+      mediaSession();
+    }
+    function playAll(shuffle) {
+      const order = shuffle ? shuffled(-1) : tracks.map((_, i) => i);
+      set({ shuffle, order });
+      play(order[0]);
+    }
+    function playAt(i) {
+      if (i === st.cur) { playPause(); return; }
+      if (st.shuffle) { set({ order: shuffled(i) }); }
+      play(i);
+    }
+    function playPause() {
+      if (st.cur < 0) { playAll(st.shuffle); return; }
+      if (audio.paused) { audio.play().catch(() => {}); } else { audio.pause(); }
+    }
+    const pos = () => st.order.indexOf(st.cur);
+    function next(auto = false) {
+      if (st.cur < 0) { playAll(st.shuffle); return; }
+      if (auto && st.repeat === 'one') { audio.currentTime = 0; audio.play().catch(() => {}); return; }
+      const p = pos() + 1;
+      if (p < st.order.length) { play(st.order[p]); return; }
+      if (st.repeat === 'all' || !auto) {
+        const order = st.shuffle ? shuffled(-1) : st.order;
+        set({ order });
+        play(order[0]);
+      } else { audio.pause(); audio.currentTime = 0; }
+    }
+    function prev() {
+      if (st.cur < 0) { return; }
+      if (audio.currentTime > 3) { audio.currentTime = 0; return; }
+      const p = pos() - 1;
+      play(st.order[p >= 0 ? p : st.repeat === 'all' ? st.order.length - 1 : 0]);
+    }
+    function toggleShuffle() {
+      const on = !st.shuffle;
+      set({ shuffle: on, order: on ? shuffled(st.cur) : tracks.map((_, i) => i) });
+    }
+    function cycleRepeat() {
+      set({ repeat: { off: 'all', all: 'one', one: 'off' }[st.repeat] || 'off' });
+      keep();
+    }
+    function seekPct(p) {
+      const d = audio.duration || st.dur;
+      if (d > 0) { audio.currentTime = Math.max(0, Math.min(1, p)) * d; set({ time: audio.currentTime }); }
+    }
+    function setVolume(v) {
+      v = Math.round(Math.max(0, Math.min(100, v)));
+      audio.volume = v / 100;
+      set({ volume: v, muted: false });
+      audio.muted = false;
+      keep();
+    }
+    const toggleMute = () => { audio.muted = !audio.muted; set({ muted: audio.muted }); };
+    const showLyrics = (on) => set({ view: on ? 'lyrics' : 'list', nowOpen: false });
 
-        $('play-all').onclick = () => play(0);
-        document.querySelectorAll('.row').forEach((row) => {
-          row.onclick = (e) => {
-            if (e.target.closest('.dl')) { return; }
-            const i = Number(row.dataset.i);
-            if (i === current) { toggle(); } else { play(i); }
-          };
-        });
-      }
+    audio.addEventListener('play', () => set({ playing: true }));
+    audio.addEventListener('pause', () => set({ playing: false }));
+    audio.addEventListener('timeupdate', () => set({ time: audio.currentTime }));
+    audio.addEventListener('durationchange', () => { if (isFinite(audio.duration)) { set({ dur: audio.duration }); } });
+    audio.addEventListener('ended', () => next(true));
+    audio.addEventListener('error', () => {
+      if (st.cur < 0 || !audio.src) { return; }
+      tracks[st.cur].bad = true;
+      if (tracks.some((t) => !t.bad)) { next(true); } else { set({ playing: false }); }
+    });
 
-      function updateBar() {
-        const t = tracks[current];
-        if (!t) { return; }
-        $('bar').hidden = false;
-        $('now-title').textContent = title(t);
-        $('now-artist').textContent = artist(t);
-        const art = t.meta['album-art'];
-        $('now-art').src = art ? artUrl(art) : '';
-        $('now-art').style.visibility = art ? 'visible' : 'hidden';
-        $('play').innerHTML = audio.paused ? ICON.play : ICON.pause;
-        document.title = `${title(t)} · ${sharedPlaylist.name || 'Shared playlist'}`;
-      }
-
-      function play(i) {
-        if (i < 0 || i >= tracks.length) { return; }
-        current = i;
-        audio.src = fileUrl(tracks[i].filepath);
-        audio.play().catch(() => {});
-        updateBar();
-        render();
-      }
-      function toggle() {
-        if (current < 0) { play(0); return; }
-        if (audio.paused) { audio.play().catch(() => {}); } else { audio.pause(); }
-      }
-
-      $('play').innerHTML = ICON.play;
-      $('play').onclick = toggle;
-      $('prev').onclick = () => (audio.currentTime > 3 ? (audio.currentTime = 0) : play(Math.max(0, current - 1)));
-      $('next').onclick = () => play(current + 1);
-      $('volume').oninput = (e) => { audio.volume = e.target.value / 100; };
-      $('seek').onclick = (e) => {
-        const d = audio.duration || tracks[current]?.meta.duration;
-        if (!d) { return; }
-        const r = e.currentTarget.getBoundingClientRect();
-        audio.currentTime = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * d;
-      };
-      audio.addEventListener('timeupdate', () => {
-        const d = audio.duration || tracks[current]?.meta.duration || 0;
-        $('cur').textContent = fmt(audio.currentTime);
-        $('dur').textContent = fmt(d);
-        $('fill').style.width = d ? (audio.currentTime / d * 100) + '%' : '0';
+    // Lock screen / headset controls.
+    function mediaSession() {
+      if (!('mediaSession' in navigator) || st.cur < 0) { return; }
+      const t = tracks[st.cur];
+      const art = t.meta['album-art'];
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: titleOf(t), artist: artistOf(t), album: t.meta.album || TITLE,
+        artwork: art ? [{ src: new URL(artUrl(art, 'l'), location.href).href }] : [],
       });
-      audio.addEventListener('play', () => { updateBar(); render(); });
-      audio.addEventListener('pause', () => { updateBar(); render(); });
-      audio.addEventListener('ended', () => { if (current + 1 < tracks.length) { play(current + 1); } else { updateBar(); render(); } });
-      audio.addEventListener('error', () => {
-        if (current < 0 || !audio.src) { return; }
-        tracks[current].error = true;
-        if (current + 1 < tracks.length) { play(current + 1); } else { render(); }
-      });
-      document.addEventListener('keydown', (e) => {
-        if (e.code === 'Space' && e.target === document.body) { e.preventDefault(); toggle(); }
-      });
+      document.title = `${titleOf(t)} · ${TITLE}`;
+    }
+    if ('mediaSession' in navigator) {
+      const ms = navigator.mediaSession;
+      ms.setActionHandler('play', playPause);
+      ms.setActionHandler('pause', playPause);
+      ms.setActionHandler('previoustrack', prev);
+      ms.setActionHandler('nexttrack', () => next());
+      try { ms.setActionHandler('seekto', (d) => { audio.currentTime = d.seekTime; }); } catch (_) { /* */ }
+    }
+    document.addEventListener('keydown', (e) => {
+      if (e.target.closest('input, textarea')) { return; }
+      if (e.code === 'Space') { e.preventDefault(); playPause(); }
+      if (e.key === 'Escape' && st.nowOpen) { set({ nowOpen: false }); }
+    });
 
-      render();
-
-      // Tags for the whole list in one call (500 at a time).
-      (async () => {
-        const files = tracks.map((t) => t.filepath);
-        for (let i = 0; i < files.length; i += 500) {
-          try {
-            const res = await fetch('../api/v1/db/metadata/batch', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json', 'x-access-token': token },
-              body: JSON.stringify(files.slice(i, i + 500)),
-            });
-            if (!res.ok) { throw new Error(res.status); }
-            const data = await res.json();
-            tracks.slice(i, i + 500).forEach((t) => {
-              const m = data[t.filepath];
-              if (m && m.metadata) { t.meta = m.metadata; }
-            });
-          } catch (err) { console.warn('Metadata lookup failed', err); }
-        }
-        render();
-        if (current >= 0) { updateBar(); }
-      })();
+    // Tags for the whole list, 500 at a time.
+    (async () => {
+      const files = tracks.map((t) => t.filepath);
+      for (let i = 0; i < files.length; i += 500) {
+        try {
+          const res = await fetch('../api/v1/db/metadata/batch', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-access-token': TOKEN },
+            body: JSON.stringify(files.slice(i, i + 500)),
+          });
+          if (!res.ok) { throw new Error(res.status); }
+          const data = await res.json();
+          tracks.slice(i, i + 500).forEach((t) => { const m = data[t.filepath]; if (m && m.metadata) { t.meta = m.metadata; } });
+        } catch (err) { console.warn('Metadata lookup failed', err); }
+        set({ meta: st.meta + 1, dur: st.cur >= 0 ? (audio.duration || tracks[st.cur].meta.duration || 0) : 0 });
+      }
+      mediaSession();
     })();
+
+    // ── Bars (seek, volume) ─────────────────────────────────────────────
+    function Bar({ value, onSet, cls = '' }) {
+      const ref = useRef();
+      const [drag, setDrag] = useState(null);
+      const pct = (e) => { const r = ref.current.getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); };
+      const down = (e) => {
+        e.preventDefault();
+        setDrag(pct(e));
+        const move = (ev) => setDrag(pct(ev));
+        const up = (ev) => {
+          window.removeEventListener('pointermove', move);
+          window.removeEventListener('pointerup', up);
+          onSet(pct(ev));
+          setDrag(null);
+        };
+        window.addEventListener('pointermove', move);
+        window.addEventListener('pointerup', up);
+      };
+      const v = (drag ?? value) * 100;
+      return html`<div class=${`bar ${drag != null ? 'drag' : ''} ${cls}`} ref=${ref} onPointerDown=${down}>
+        <div class="bar-fill" style=${{ width: v + '%' }}></div>
+        <div class="bar-knob" style=${{ left: v + '%' }}></div>
+      </div>`;
+    }
+    function Seek() {
+      const s = useSt();
+      const d = s.dur || 0;
+      return html`<div class="seek">
+        <span>${fmt(s.time)}</span>
+        <${Bar} value=${d ? Math.min(1, s.time / d) : 0} onSet=${seekPct} cls=${s.playing ? 'live' : ''} />
+        <span>${fmt(d)}</span>
+      </div>`;
+    }
+    function Volume() {
+      const s = useSt();
+      const v = s.muted ? 0 : s.volume;
+      return html`<div class="volume">
+        <${IconBtn} icon=${v === 0 ? 'volume_off' : v < 50 ? 'volume_down' : 'volume_up'} title=${s.muted ? 'Unmute' : 'Mute'} onClick=${toggleMute} size=${17} />
+        <${Bar} value=${v / 100} onSet=${(p) => setVolume(p * 100)} />
+      </div>`;
+    }
+    function Transport({ big = false }) {
+      const s = useSt();
+      const sz = big ? 26 : 19;
+      return html`<div class="pb-controls">
+        <${IconBtn} icon="shuffle" title="Shuffle" active=${s.shuffle} onClick=${toggleShuffle} size=${big ? 21 : 17} cls="dim" />
+        <${IconBtn} icon="skip_previous" title="Previous" onClick=${prev} size=${sz} />
+        <button type="button" class="play" onClick=${playPause} title=${s.playing ? 'Pause' : 'Play'}>
+          <${Icon} name=${s.playing ? 'pause' : 'play_arrow'} size=${big ? 30 : 19} />
+        </button>
+        <${IconBtn} icon="skip_next" title="Next" onClick=${() => next()} size=${sz} />
+        <${IconBtn} icon=${s.repeat === 'one' ? 'repeat_one' : 'repeat'} title=${{ off: 'Repeat: off', all: 'Repeat: all', one: 'Repeat: one' }[s.repeat]}
+          active=${s.repeat !== 'off'} onClick=${cycleRepeat} size=${big ? 21 : 17} cls="dim" />
+      </div>`;
+    }
+
+    // ── Player bar, mini player, Now Playing ────────────────────────────
+    function PlayerBar() {
+      const s = useSt();
+      const t = tracks[s.cur];
+      return html`<footer class="playerbar">
+        <div class="pb-now">
+          ${t ? html`<${Cover} file=${t.meta['album-art']} cls="pb-cover" />
+            <div class="pb-text"><span class="pb-t">${titleOf(t)}</span><span class="pb-a">${subOf(t)}</span></div>`
+            : html`<div class="pb-cover cover"></div><div class="pb-text"><span class="pb-t muted">Nothing playing</span></div>`}
+        </div>
+        <div class="pb-center"><${Transport} /><${Seek} /></div>
+        <div class="pb-right">
+          <${IconBtn} icon="queue_music" title="Lyrics" active=${s.view === 'lyrics'} size=${17} cls="pager" onClick=${() => showLyrics(s.view !== 'lyrics')} />
+          ${t ? html`<a class="icon-btn pager" href=${fileUrl(t.filepath)} download=${baseName(t.filepath)} title="Download this track"><${Icon} name="download" size=${17} /></a>` : null}
+          <${Volume} />
+        </div>
+        <${MiniPlayer} />
+        ${s.nowOpen ? html`<${NowSheet} />` : null}
+      </footer>`;
+    }
+
+    function MiniPlayer() {
+      const s = useSt();
+      const t = tracks[s.cur];
+      const p = s.dur ? Math.min(1, s.time / s.dur) : 0;
+      return html`<div class="pb-mini" onClick=${(e) => { if (!e.target.closest('button, a')) { set({ nowOpen: true }); } }}>
+        <div class="pb-mini-line"><div style=${{ width: p * 100 + '%' }}></div></div>
+        ${t ? html`<${Cover} file=${t.meta['album-art']} cls="pb-cover" />` : html`<div class="pb-cover cover"></div>`}
+        <div class="pb-text">
+          ${t ? html`<span class="pb-t">${titleOf(t)}</span><span class="pb-a">${subOf(t)}</span>`
+            : html`<span class="pb-t">${TITLE}</span><span class="pb-a">Tap play to listen</span>`}
+        </div>
+        <button type="button" class="play" onClick=${playPause} title=${s.playing ? 'Pause' : 'Play'}><${Icon} name=${s.playing ? 'pause' : 'play_arrow'} size=${20} /></button>
+        <${IconBtn} icon="skip_next" title="Next" onClick=${() => next()} size=${22} />
+      </div>`;
+    }
+
+    function NowSheet() {
+      const s = useSt();
+      const t = tracks[s.cur];
+      const [dy, setDy] = useState(0);
+      // Pull down to close, as in the app.
+      const down = (e) => {
+        if (e.button !== 0 || e.target.closest('button, a, .bar')) { return; }
+        const y0 = e.clientY, t0 = performance.now();
+        let last = 0;
+        const move = (ev) => { last = Math.max(0, ev.clientY - y0); setDy(last); };
+        const up = () => {
+          window.removeEventListener('pointermove', move);
+          window.removeEventListener('pointerup', up);
+          window.removeEventListener('pointercancel', up);
+          if (last > 120 || (last > 40 && last / Math.max(1, performance.now() - t0) > 0.5)) { set({ nowOpen: false }); }
+          setDy(0);
+        };
+        window.addEventListener('pointermove', move);
+        window.addEventListener('pointerup', up);
+        window.addEventListener('pointercancel', up);
+      };
+      return html`<div class=${`now-sheet ${dy ? 'drag' : ''}`} onPointerDown=${down} style=${dy ? { transform: `translateY(${dy}px)` } : null}>
+        <div class="ns-head">
+          <${IconBtn} icon="expand_more" title="Close" size=${24} onClick=${() => set({ nowOpen: false })} />
+          <div class="ns-from micro">${TITLE}</div>
+          <span class="ns-pad"></span>
+        </div>
+        <div class="ns-art">${t ? html`<${Cover} file=${t.meta['album-art']} size="l" cls="ns-cover" />` : html`<div class="ns-cover cover"></div>`}</div>
+        <div class="ns-info"><div class="ns-text">
+          <span class=${`ns-t ${t ? '' : 'muted'}`}>${t ? titleOf(t) : 'Nothing playing'}</span>
+          <span class="ns-a">${t ? subOf(t) : ''}</span>
+        </div></div>
+        <${Seek} />
+        <${Transport} big />
+        <div class="ns-tools">
+          <${IconBtn} icon="queue_music" title="Lyrics" size=${19} onClick=${() => showLyrics(true)} />
+          ${t ? html`<a class="icon-btn" href=${fileUrl(t.filepath)} download=${baseName(t.filepath)} title="Download this track"><${Icon} name="download" size=${19} /></a>` : null}
+          <${Volume} />
+        </div>
+      </div>`;
+    }
+
+    // ── Pages ───────────────────────────────────────────────────────────
+    function PlaylistPage() {
+      const s = useSt();
+      const covers = useMemo(() => [...new Set(tracks.map((t) => t.meta['album-art']).filter(Boolean))], [s.meta]);
+      const total = tracks.reduce((a, t) => a + (t.meta.duration || 0), 0);
+      const sub = [
+        `${tracks.length} ${tracks.length === 1 ? 'track' : 'tracks'}`,
+        total ? fmt(total) : '',
+        SP.user ? `shared by ${SP.user}` : '',
+        SP.expires ? `until ${new Date(SP.expires * 1000).toLocaleDateString()}` : '',
+      ].filter(Boolean).join(' · ').toUpperCase();
+      return html`<div class="screen">
+        <header class="screen-head">
+          <${Cover} file=${covers[0]} cls="head-cover" />
+          <div class="titles"><span class="micro accent">SHARED PLAYLIST</span><h1>${TITLE}</h1><span class="micro">${sub}</span></div>
+          <a class="btn btn-outline" href=${'../api/v1/download/shared?' + Q} download title="Download all (.zip)"><${Icon} name="download" size=${15} />.zip</a>
+          <button type="button" class="btn btn-outline" title="Shuffle" onClick=${() => playAll(true)}><${Icon} name="shuffle" size=${15} />Shuffle</button>
+          <button type="button" class="btn btn-primary" onClick=${() => playAll(false)}><${Icon} name="play_arrow" size=${14} />Play all</button>
+        </header>
+        <div class="track-table"><div class="tt-scroll">
+          <div class="tr th"><span class="c-n">#</span><span class="c-t">TITLE</span><span class="c-a">ARTIST</span><span class="c-al">ALBUM</span><span class="c-d">TIME</span><span class="c-m"></span></div>
+          ${tracks.map((t, i) => {
+            const cur = i === s.cur;
+            return html`<div key=${i} class=${`tr ${cur ? 'cur' : ''} ${t.bad ? 'bad' : ''}`} onClick=${(e) => { if (!e.target.closest('a')) { playAt(i); } }}>
+              <span class="c-n">${cur ? html`<${Icon} name=${s.playing ? 'graphic_eq' : 'pause'} size=${14} />` : i + 1}</span>
+              <span class="c-t"><span>${titleOf(t)}</span><small>${subOf(t)}</small></span>
+              <span class="c-a">${artistOf(t)}</span>
+              <span class="c-al">${t.meta.album || ''}</span>
+              <span class="c-d">${t.meta.duration ? fmt(t.meta.duration) : ''}</span>
+              <span class="c-m"><a href=${fileUrl(t.filepath)} download=${baseName(t.filepath)} title="Download"><${Icon} name="download" size=${16} /></a></span>
+            </div>`;
+          })}
+        </div></div>
+      </div>`;
+    }
+
+    // [mm:ss.xx] lines → [{ t (s), text }], as the web player's lyrics page.
+    function parseLrc(text) {
+      const out = [];
+      for (const line of String(text || '').split(/\r?\n/)) {
+        const stamps = [...line.matchAll(/\[(\d+):(\d+(?:\.\d+)?)\]/g)];
+        if (!stamps.length) { continue; }
+        const words = line.replace(/^(?:\s*\[[^\]]*\])+/, '').trim();
+        if (!words) { continue; }
+        stamps.forEach((m) => out.push({ t: Number(m[1]) * 60 + Number(m[2]), text: words }));
+      }
+      return out.sort((a, b) => a.t - b.t);
+    }
+    const lyricsCache = new Map();
+    async function fetchLyrics(fp) {
+      if (lyricsCache.has(fp)) { return lyricsCache.get(fp); }
+      const res = await fetch(`../api/v1/lyrics?path=${encodeURIComponent(fp)}`, { headers: { 'x-access-token': TOKEN } });
+      let out = null;
+      if (res.ok) {
+        const data = await res.json();
+        const pick = (c) => (c && Array.isArray(c.lyrics) ? c.lyrics[c.default || 0] : null);
+        const synced = pick(data.syncedLyrics)?.data;
+        const lines = synced ? parseLrc(synced) : [];
+        out = { lines, plain: lines.length ? null : pick(data.lyrics)?.data || null };
+      } else if (res.status !== 404) { throw new Error(String(res.status)); }
+      lyricsCache.set(fp, out);
+      return out;
+    }
+
+    function Synced({ lines }) {
+      const s = useSt();
+      let current = -1;
+      for (let k = 0; k < lines.length && lines[k].t <= s.time + 0.15; k++) { current = k; }
+      const box = useRef();
+      useEffect(() => {
+        const el = box.current?.querySelector('.ly-line.cur');
+        if (el) { box.current.scrollTo({ top: el.offsetTop - box.current.clientHeight / 3, behavior: 'smooth' }); }
+      }, [current]);
+      return html`<div class="ly-scroll" ref=${box}><div class="ly-lines">${lines.map((l, i) => html`<button type="button" key=${i}
+        class=${`ly-line ${i === current ? 'cur' : i < current ? 'past' : ''}`} onClick=${() => { const d = audio.duration || s.dur; if (d > 0) { seekPct(l.t / d); } }}>${l.text}</button>`)}</div></div>`;
+    }
+
+    function LyricsPage() {
+      const s = useSt();
+      const t = tracks[s.cur];
+      const [state, setState] = useState({ loading: true });
+      useEffect(() => {
+        if (!t) { setState({ loading: false, data: null }); return undefined; }
+        let alive = true;
+        setState({ loading: true });
+        fetchLyrics(t.filepath).then((data) => { if (alive) { setState({ loading: false, data }); } },
+          () => { if (alive) { setState({ loading: false, error: true }); } });
+        return () => { alive = false; };
+      }, [t?.filepath]);
+      const d = state.data;
+      const empty = (title, text) => html`<div class="scroll"><div class="ly-empty"><div class="dialog-title">${title}</div>${text ? html`<p>${text}</p>` : null}</div></div>`;
+      return html`<div class="screen">
+        <header class="screen-head">
+          <${IconBtn} icon="arrow_back" size=${18} title="Back to the playlist" onClick=${() => showLyrics(false)} cls="back" />
+          <div class="titles"><h1>Lyrics</h1><span class="micro">${d?.lines?.length ? 'SYNCED · CLICK A LINE TO JUMP THERE' : d?.plain ? 'PLAIN TEXT' : ''}</span></div>
+          ${t ? html`<div class="ly-track"><${Cover} file=${t.meta['album-art']} cls="mini-cover" />
+            <div class="mini-text"><span>${titleOf(t)}</span><small>${artistOf(t)}</small></div></div>` : null}
+        </header>
+        ${!t ? empty('Nothing playing', 'Lyrics of the playing track show here.')
+          : state.loading ? empty('Loading…')
+          : state.error ? empty('Could not load the lyrics')
+          : d?.lines?.length ? html`<${Synced} lines=${d.lines} />`
+          : d?.plain ? html`<div class="scroll ly-scroll"><div class="ly-plain">${d.plain}</div></div>`
+          : empty('No lyrics for this track')}
+      </div>`;
+    }
+
+    function App() {
+      const s = useSt();
+      return html`<div class="app share">
+        <main class="main">${s.view === 'lyrics' ? html`<${LyricsPage} />` : html`<${PlaylistPage} />`}</main>
+        <${PlayerBar} />
+      </div>`;
+    }
+
+    render(html`<${App} />`, root);
   </script>
 </body>
 

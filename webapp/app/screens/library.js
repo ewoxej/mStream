@@ -10,7 +10,7 @@ import {
   Icon, Btn, Cover, Header, SearchField, Seg, Empty, Spinner, TrackTable, AlbumTile, useAsync, openMenu, confirm, showInfo,
 } from '../ui.js';
 import { readM3u, saveM3u, foundNote } from './playlists.js';
-import { artistIndex, artistKey, albumsOf, artistTrackOrder } from '../artist-split.js';
+import { artistIndex, artistKey, albumsOf, artistTrackOrder, minorArtists, serverAlbumKey, OTHER_GROUP } from '../artist-split.js';
 import {
   fmtCount, fmtTime, plural, sumDuration, dayBucket, clockLabel, trackTitle,
   trackArtist, trackCover,
@@ -53,13 +53,14 @@ export function Albums() {
   const sort = useSort('albums');
   const [q, setQ] = useState('');
   const state = useAsync(() => lib.albums(), []);
+  const { shown, other } = useShownAlbums(state.data);
   const filtered = useMemo(() => {
-    const a = state.data || [];
-    if (!q) { return a; }
+    if (!q) { return shown; }
     const n = q.toLowerCase();
-    return a.filter((x) => (x.name || '').toLowerCase().includes(n) || (x.album_artist || '').toLowerCase().includes(n));
-  }, [state.data, q]);
+    return shown.filter((x) => (x.name || '').toLowerCase().includes(n) || (x.album_artist || '').toLowerCase().includes(n));
+  }, [shown, q]);
   const list = useSorted(filtered, sort);
+  const tail = other && !q ? other : null;
   const key = sort.value.key;
   const metaFor = (a) => [a.album_artist || (a.artists || []).join(', '), key === 'duration' ? fmtTime(a.duration) : key === 'count' ? plural(a.track_count || 0, 'track') : (a.year || '')].filter(Boolean).join(' · ');
 
@@ -70,7 +71,7 @@ export function Albums() {
       <${ViewSeg} value=${view} onChange=${(v) => setPref({ albumView: v })} />
     </${Header}>
     <div class="scroll pad">
-      <${Loading} state=${state}>${() => !list.length ? html`<${Empty} icon="album" title=${q ? 'Nothing found' : 'No albums yet.'}>${q ? 'Try other search terms.' : 'Albums come from the tags of your files once the library is scanned.'}</${Empty}>`
+      <${Loading} state=${state}>${() => !list.length && !tail ? html`<${Empty} icon="album" title=${q ? 'Nothing found' : 'No albums yet.'}>${q ? 'Try other search terms.' : 'Albums come from the tags of your files once the library is scanned.'}</${Empty}>`
         : view === 'list' ? html`<div class="card table-card">
           ${list.map((a) => html`<a class="alb-row" href=${href('album', a.name, { artist: a.album_artist || '' })}>
             <${Cover} file=${a.album_art_file} class="alb-cover" />
@@ -80,8 +81,17 @@ export function Albums() {
             <span class="alb-n">${plural(a.track_count || 0, 'track')}</span>
             <span class="alb-d">${fmtTime(a.duration)}</span>
           </a>`)}
+          ${tail ? html`<a class="alb-row" href=${otherHref()}>
+            <${Cover} file=${tail.art} class="alb-cover" />
+            <span class="alb-t">${tail.name}</span>
+            <span class="alb-a">${plural(tail.artists, 'artist')}</span>
+            <span class="alb-y"></span>
+            <span class="alb-n">${plural(tail.albums.size, 'album')}</span>
+            <span class="alb-d">${plural(tail.tracks.length, 'track')}</span>
+          </a>` : null}
         </div>`
-        : html`<div class=${`grid ${view === 'grid-lg' ? 'g4' : 'g6'}`}>${list.map((a) => html`<${AlbumTile} album=${a} meta=${metaFor(a)} />`)}</div>`}
+        : html`<div class=${`grid ${view === 'grid-lg' ? 'g4' : 'g6'}`}>${list.map((a) => html`<${AlbumTile} album=${a} meta=${metaFor(a)} />`)}
+          ${tail ? html`<${OtherTile} other=${tail} />` : null}</div>`}
       </${Loading}>
     </div>
   </div>`;
@@ -131,21 +141,50 @@ export function useArtistIndex() {
   const state = useAsync(() => lib.allSongs(), [rev]);
   const separators = useStore(app, (s) => s.artistSeparators);
   const exceptions = useStore(app, (s) => s.artistExceptions);
+  const minorPrefs = useStore(app, (s) => s.minorArtists);
   const index = useMemo(() => artistIndex(state.data || [], separators, exceptions), [state.data, separators, exceptions]);
-  return { state, index };
+  const groups = useMemo(() => minorArtists(index, minorPrefs), [index, minorPrefs]);
+  return { state, index, groups };
 }
 
-// Artist rows for lists, Home and sorting: { name, albums, tracks, art }.
+// The "Other artists" entry: artists with few tracks, gathered (Settings → Library).
+export const otherHref = () => href('artist', 'Other artists', { group: OTHER_GROUP });
+
+// The Albums list without the albums of artists kept off the lists, and the
+// "Other artists" entry for them (null when none is hidden).
+export function useShownAlbums(albums) {
+  const { groups } = useArtistIndex();
+  const shown = useMemo(() => (groups.hiddenAlbums.size
+    ? (albums || []).filter((a) => !groups.hiddenAlbums.has(serverAlbumKey(a))) : albums || []), [albums, groups]);
+  // Albums only get the entry when some album is actually kept off (mode 'featured' often keeps them all).
+  return { shown, other: groups.hiddenAlbums.size ? groups.other : null };
+}
+
+// The "Other artists" entry as an album tile (Albums, Home).
+export function OtherTile({ other }) {
+  return html`<a class="tile" href=${otherHref()}>
+    <${Cover} file=${other.art} size="l" />
+    <span class="tile-t">${other.name}</span>
+    <span class="tile-s">${plural(other.artists, 'artist')} · ${plural(other.albums.size, 'album')} · ${plural(other.tracks.length, 'track')}</span>
+  </a>`;
+}
+
+// Artist rows for lists, Home and sorting: { name, albums, tracks, art }, without
+// the artists kept off the lists; `other` is their entry, shown last (or null).
 export function useArtistRows() {
-  const { state, index } = useArtistIndex();
-  const rows = useMemo(() => [...index.values()].map((a) => ({ name: a.name, albums: a.albums.size, tracks: a.tracks.length, art: a.art })), [index]);
-  return { state, rows };
+  const { state, index, groups } = useArtistIndex();
+  const rows = useMemo(() => [...index.values()].filter((a) => !groups.hidden.has(a.key))
+    .map((a) => ({ name: a.name, albums: a.albums.size, tracks: a.tracks.length, art: a.art })), [index, groups]);
+  const other = groups.other ? { name: groups.other.name, albums: groups.other.albums.size, tracks: groups.other.tracks.length,
+    art: groups.other.art, link: otherHref(), artists: groups.other.artists } : null;
+  return { state, rows, other };
 }
 
-export const artistDetail = (a) => (a.albums || a.tracks ? `${plural(a.albums, 'album')} · ${plural(a.tracks, 'track')}` : '');
+export const artistDetail = (a) => (a.albums || a.tracks
+  ? `${a.link ? plural(a.artists, 'artist') + ' · ' : ''}${plural(a.albums, 'album')} · ${plural(a.tracks, 'track')}` : '');
 
 export function ArtistTile({ artist, highlight }) {
-  return html`<a class=${`tile artist ${highlight ? 'hl' : ''}`} href=${href('artist', artist.name)}>
+  return html`<a class=${`tile artist ${highlight ? 'hl' : ''}`} href=${artist.link || href('artist', artist.name)}>
     <${Cover} file=${artist.art} size="l" round ring=${highlight}>${!artist.art ? html`<span class="initials">${artist.name.trim().charAt(0).toUpperCase()}</span>` : null}</${Cover}>
     <span class="tile-t">${artist.name}</span>
     <span class="tile-s mono">${artistDetail(artist)}</span>
@@ -156,10 +195,12 @@ export function Artists() {
   const [q, setQ] = useState('');
   const view = useStore(app, (s) => s.artistView);
   const sort = useSort('artists');
-  const { state, rows } = useArtistRows();
+  const { state, rows, other } = useArtistRows();
   const currentArtist = useStore(playback, (s) => (s.current?.metadata?.artist || '').toLowerCase());
   const filtered = useMemo(() => rows.filter((a) => !q || a.name.toLowerCase().includes(q.toLowerCase())), [rows, q]);
-  const list = useSorted(filtered, sort);
+  const sorted = useSorted(filtered, sort);
+  // The gathered artists come last, whatever the sort.
+  const list = useMemo(() => (other && !q ? [...sorted, other] : sorted), [sorted, other, q]);
   return html`<div class="screen">
     <${Header} title="Artists" sub=${`${fmtCount(list.length)} · ${sort.label}`}>
       <${SearchField} value=${q} onInput=${setQ} width=${240} />
@@ -169,36 +210,41 @@ export function Artists() {
     <div class="scroll pad">
       <${Loading} state=${state}>${() => !list.length ? html`<${Empty} icon="person" title=${q ? 'Nothing found' : 'No artists yet.'}>${q ? 'Try other search terms.' : 'Artists come from the tags of your files once the library is scanned.'}</${Empty}>`
         : view === 'list' ? html`<div class="card table-card">
-          ${list.map((a) => html`<a class=${`alb-row ${a.name.toLowerCase() === currentArtist ? 'hl' : ''}`} href=${href('artist', a.name)}>
+          ${list.map((a) => html`<a class=${`alb-row ${!a.link && a.name.toLowerCase() === currentArtist ? 'hl' : ''}`} href=${a.link || href('artist', a.name)}>
             <${Cover} file=${a.art} round class="alb-cover">${!a.art ? html`<span class="initials">${a.name.trim().charAt(0).toUpperCase()}</span>` : null}</${Cover}>
             <span class="alb-t">${a.name}</span>
             <span class="alb-n">${plural(a.albums, 'album')}</span>
             <span class="alb-d">${plural(a.tracks, 'track')}</span>
           </a>`)}
         </div>`
-        : html`<div class=${`grid ${view === 'grid-lg' ? 'g4' : 'g6'} artists`}>${list.map((a) => html`<${ArtistTile} artist=${a} highlight=${a.name.toLowerCase() === currentArtist} />`)}</div>`}
+        : html`<div class=${`grid ${view === 'grid-lg' ? 'g4' : 'g6'} artists`}>${list.map((a) => html`<${ArtistTile} artist=${a} highlight=${!a.link && a.name.toLowerCase() === currentArtist} />`)}</div>`}
       </${Loading}>
     </div>
   </div>`;
 }
 
 // An artist's albums, then all of its tracks (the album ones included), as in the app.
-export function Artist({ args }) {
+export function Artist({ args, params }) {
   const name = args[0] || '';
-  const { state, index } = useArtistIndex();
-  const artist = index.get(artistKey(name));
+  const { state, index, groups } = useArtistIndex();
+  const artist = params?.group === OTHER_GROUP ? groups.other : index.get(artistKey(name));
   const sort = useSort('artistAlbums');
+  const trackSort = useSort('artistTracks');
   const albums = useSorted(useMemo(() => albumsOf(artist?.tracks), [artist]), sort);
-  const tracks = useMemo(() => [...(artist?.tracks || [])].sort(artistTrackOrder), [artist]);
+  const ordered = useMemo(() => [...(artist?.tracks || [])].sort(artistTrackOrder).map((t, i) => ({ ...t, pos: i + 1 })), [artist]);
+  const tracks = useSorted(ordered, trackSort);
   const albumGrid = albums.length ? html`<div class="artist-albums">
-      <div class="micro artist-sec">${plural(albums.length, 'album').toUpperCase()}</div>
+      <div class="artist-sec-row">
+        <div class="micro artist-sec">${plural(albums.length, 'album').toUpperCase()} · ${sort.label}</div>
+        <${SortButton} sort=${sort} label="Sort albums" kind="ghost" />
+      </div>
       <div class="grid g6">${albums.map((a) => html`<${AlbumTile} album=${a} meta=${[a.year, a.track_count && plural(a.track_count, 'track')].filter(Boolean).join(' · ')} />`)}</div>
-      <div class="micro artist-sec">${plural(tracks.length, 'track').toUpperCase()}</div>
+      <div class="micro artist-sec">${plural(tracks.length, 'track').toUpperCase()} · ${trackSort.label}</div>
     </div>` : null;
   return html`<div class="screen">
     <${Header} back title=${artist?.name || name}
       sub=${artist ? `${plural(albums.length, 'album')} · ${plural(tracks.length, 'track')} · ${fmtTime(sumDuration(tracks))}`.toUpperCase() : ''}>
-      <${SortButton} sort=${sort} />
+      <${SortButton} sort=${trackSort} label="Sort tracks" />
       <${Btn} icon="shuffle" onClick=${() => P.shufflePlay(tracks)} disabled=${!tracks.length}>Shuffle</${Btn}>
       <${Btn} kind="primary" icon="play_arrow" iconSize=${14} onClick=${() => P.playTracks(tracks)} disabled=${!tracks.length}>Play all</${Btn}>
     </${Header}>
