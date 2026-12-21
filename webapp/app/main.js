@@ -6,6 +6,7 @@ import * as lib from './library.js';
 import { Sidebar, Queue, PlayerBar } from './shell.js';
 import { MenuLayer, DialogLayer, ToastLayer, Empty } from './ui.js';
 import { TagEditor } from './tag-editor.js';
+import { LyricsEditor } from './lyrics-editor.js';
 import { connect as connectDevices } from './devices.js';
 import { DeviceStrip } from './devices-ui.js';
 import { initJobs } from './jobs.js';
@@ -66,6 +67,7 @@ function App() {
     <${MenuLayer} />
     <${DialogLayer} />
     <${TagEditor} />
+    <${LyricsEditor} />
     <${PeerGetLayer} />
     <${ToastLayer} />
   </div>`;
@@ -99,6 +101,8 @@ async function boot() {
     account: !!s.token,
     // Tags written into the files (api/tags.js): file changes allowed + ffmpeg.
     tagEdit: ping.tagEdit === true,
+    // Lyrics (api/lyrics.js): kept on the server, the files stay as they are.
+    lyricsEdit: ping.lyricsEdit === true,
     // Paired servers whose libraries can be browsed (screens/peers.js).
     browsePeers: ping.federationBrowse === true,
   } });

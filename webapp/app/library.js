@@ -153,6 +153,11 @@ export async function removeFromPlaylist(name, entry) {
   await MSTREAMAPI.removePlaylistSong(entry.id ?? entry.lokiId);
   invalidate(`pl:${name}`);
 }
+export async function reorderPlaylist(name, entries) {
+  try {
+    await MSTREAMAPI.reorderPlaylist(name, entries.map((e) => e.id ?? e.lokiId));
+  } finally { invalidate(`pl:${name}`); }
+}
 
 // Share links: a public page that plays (and saves) these tracks and
 // nothing else. days: null for a link that never expires.

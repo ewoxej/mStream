@@ -45,6 +45,7 @@
 // two builders below — one source of truth, zero drift.
 
 import { canEditTags } from './tags.js';
+import { canEditLyrics } from './lyrics.js';
 import packageJson from '../../package.json' with { type: 'json' };
 import { FORK } from '../util/fork.js';
 import * as config from '../state/config.js';
@@ -138,6 +139,9 @@ export function buildClientBootPayload(user) {
     // Editing tags in the files (api/tags.js): file modification allowed and
     // ffmpeg there. Flag, never a probe — an older build omits it.
     tagEdit: canEditTags(user),
+    // Editing lyrics (api/lyrics.js): kept in the database, so only the
+    // user's own right to change the library counts, not noFileModify.
+    lyricsEdit: canEditLyrics(user),
     // "From your peers" in the Discover panel: needs local embeddings (the
     // seed vector comes from our discovery.db) plus at least one federated
     // peer that hasn't opted out of discovery. Caller-scoped by nature —

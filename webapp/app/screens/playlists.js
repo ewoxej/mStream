@@ -1,10 +1,10 @@
 // Playlists (stored on the server) and one playlist's tracks.
-import { html, useEffect, useMemo, useState } from '../vendor/preact-htm.js';
+import { html, useEffect, useMemo, useRef, useState } from '../vendor/preact-htm.js';
 import { app, useStore, href, go } from '../store.js';
 import * as lib from '../library.js';
 import * as P from '../player.js';
-import { Btn, IconBtn, Header, Cover, Empty, Spinner, Seg, TrackTable, useAsync, prompt, confirm, showInfo, showDialog, openMenu, trackMenuItems } from '../ui.js';
-import { fmtTime, plural, sumDuration, trackCover } from '../util.js';
+import { Btn, Icon, IconBtn, Header, Cover, Empty, Spinner, Seg, TrackTable, useAsync, prompt, confirm, showInfo, showDialog, openMenu, trackMenuItems } from '../ui.js';
+import { fmtTime, plural, sumDuration, trackArtist, trackCover, trackTitle } from '../util.js';
 import { parseM3u, resolveM3u, toM3u } from '../m3u.js';
 import { useSort, useSorted, SortButton } from '../sort.js';
 
@@ -211,6 +211,109 @@ export function Playlists() {
   </div>`;
 }
 
+// ── Order ───────────────────────────────────────────────────────────────
+// The playlist's own order, edited: rows are dragged by their handle (mouse
+// or finger; near an edge the list scrolls), or moved with ↑ / ↓ on it.
+// Nothing is saved before Save.
+
+const REORDER_H = 52;
+
+function ReorderList({ tracks, onChange }) {
+  const [drag, setDrag] = useState(null);   // { from, to, dy }
+  const box = useRef();
+  const stop = useRef(null);
+  useEffect(() => () => stop.current?.(), []);
+  // A row moved in the page loses the focus: its handle gets it back, for ↑ / ↓.
+  const moved = useRef(null);
+  useEffect(() => {
+    if (moved.current === null) { return; }
+    const row = box.current.children[moved.current];
+    moved.current = null;
+    row?.querySelector('.ro-handle').focus({ preventScroll: true });
+    row?.scrollIntoView({ block: 'nearest' });
+  }, [tracks]);
+
+  const move = (from, to) => {
+    if (to < 0 || to >= tracks.length || from === to) { return; }
+    const next = [...tracks];
+    next.splice(to, 0, ...next.splice(from, 1));
+    moved.current = to;
+    onChange(next);
+  };
+
+  const down = (e, from) => {
+    if (e.button !== 0 || stop.current) { return; }
+    e.preventDefault();
+    e.currentTarget.focus();
+    const el = box.current;
+    const y0 = e.clientY + el.scrollTop;
+    const id = e.pointerId;
+    let y = e.clientY;
+    let to = from;
+    let raf = 0;
+    const place = () => {
+      const dy = Math.max(-from * REORDER_H, Math.min((tracks.length - 1 - from) * REORDER_H, y + el.scrollTop - y0));
+      to = from + Math.round(dy / REORDER_H);
+      setDrag({ from, to, dy });
+    };
+    const tick = () => {
+      const r = el.getBoundingClientRect();
+      const over = y < r.top + 60 ? y - r.top - 60 : y > r.bottom - 60 ? y - r.bottom + 60 : 0;
+      if (over) {
+        const was = el.scrollTop;
+        el.scrollTop += Math.max(-14, Math.min(14, over / 4));
+        if (el.scrollTop !== was) { place(); }
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    const onMove = (ev) => { if (ev.pointerId === id) { y = ev.clientY; place(); } };
+    const end = (commit) => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onCancel);
+      stop.current = null;
+      setDrag(null);
+      if (commit) { move(from, to); }
+    };
+    const onUp = (ev) => { if (ev.pointerId === id) { end(true); } };
+    const onCancel = (ev) => { if (ev.pointerId === id) { end(false); } };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onCancel);
+    stop.current = () => end(false);
+    raf = requestAnimationFrame(tick);
+    setDrag({ from, to: from, dy: 0 });
+  };
+
+  const key = (e, i) => {
+    const to = e.key === 'ArrowUp' ? i - 1 : e.key === 'ArrowDown' ? i + 1 : null;
+    if (to === null) { return; }
+    e.preventDefault();
+    move(i, to);
+  };
+
+  const shift = (i) => {
+    if (!drag) { return null; }
+    if (i === drag.from) { return `translateY(${drag.dy}px)`; }
+    if (i > drag.from && i <= drag.to) { return `translateY(${-REORDER_H}px)`; }
+    if (i < drag.from && i >= drag.to) { return `translateY(${REORDER_H}px)`; }
+    return null;
+  };
+
+  return html`<div class="scroll ro-list" ref=${box}>
+    ${tracks.map((t, i) => html`<div key=${t.pos} class=${`ro-row ${drag ? (drag.from === i ? 'lift' : 'slide') : ''}`}
+      style=${{ height: REORDER_H + 'px', transform: shift(i) || 'none' }}>
+      <button type="button" class="ro-handle" title="Drag to move, or press ↑ / ↓" aria-label=${`Move ${trackTitle(t)}`}
+        onPointerDown=${(e) => down(e, i)} onKeyDown=${(e) => key(e, i)}><${Icon} name="drag_indicator" size=${18} /></button>
+      <span class="ro-n">${i + 1}</span>
+      <${Cover} file=${trackCover(t)} class="q-cover" />
+      <div class="q-text"><span class="q-t">${trackTitle(t)}</span><span class="q-a">${trackArtist(t)}</span></div>
+      <span class="q-d">${fmtTime(t.metadata.duration)}</span>
+    </div>`)}
+  </div>`;
+}
+
 export function Playlist({ args }) {
   const name = args[0] || '';
   const [rev, setRev] = useState(0);
@@ -223,13 +326,43 @@ export function Playlist({ args }) {
   const remove = async (t) => {
     try { await lib.removeFromPlaylist(name, t.entry); setRev((n) => n + 1); } catch (_) { P.toast('Could not remove the track', 'error'); }
   };
+  const [order, setOrder] = useState(null);   // the tracks as being reordered
+  const [saving, setSaving] = useState(false);
+  useEffect(() => { setOrder(null); }, [name]);
+  const saveOrder = async () => {
+    setSaving(true);
+    try {
+      if (order.some((t, i) => t !== inOrder[i])) {
+        await lib.reorderPlaylist(name, order.map((t) => t.entry));
+        P.toast('Order saved', 'success');
+      }
+      setOrder(null);
+      // The new order shows, whatever the list was sorted by.
+      sort.set({ key: 'order', dir: 'asc' });
+    } catch (_) {
+      P.toast('Could not save the order. The playlist may have changed: try again', 'error');
+      setOrder(null);
+    }
+    setRev((n) => n + 1);
+    setSaving(false);
+  };
   const more = (e) => openMenu(e, [
     { label: 'Add all to queue', icon: 'queue_music', onClick: () => P.addToQueue(tracks) },
+    ...(inOrder.length > 1 ? [{ label: 'Change order…', icon: 'swap_vert', onClick: () => setOrder(inOrder) }] : []),
     { label: 'Export M3U', icon: 'download', onClick: () => saveM3u(name, inOrder) },
     { label: 'Rename…', icon: 'edit', onClick: () => renamePlaylist(name) },
     'sep',
     { label: 'Delete playlist', icon: 'delete_outline', danger: true, onClick: () => deletePlaylist(name, () => go('pl')) },
   ]);
+  if (order) {
+    return html`<div class="screen">
+      <${Header} title=${name} sub="DRAG THE TRACKS INTO ORDER">
+        <${Btn} kind="ghost" onClick=${() => setOrder(null)} disabled=${saving}>Cancel</${Btn}>
+        <${Btn} kind="primary" icon="check" onClick=${saveOrder} disabled=${saving}>Save order</${Btn}>
+      </${Header}>
+      <${ReorderList} tracks=${order} onChange=${setOrder} />
+    </div>`;
+  }
   return html`<div class="screen">
     <${Header} back title=${name}
       sub=${state.data ? `PLAYLIST · ${plural(tracks.length, 'track').toUpperCase()} · ${fmtTime(sumDuration(tracks))} · ${sort.label}` : 'PLAYLIST'}>

@@ -4144,6 +4144,40 @@ paths:
         "200": { $ref: "#/components/responses/EmptySuccess" }
         "401": { $ref: "#/components/responses/Unauthorized" }
 
+  /api/v1/playlist/reorder:
+    post:
+      tags: [Playlists]
+      summary: Change the order of a playlist's tracks
+      description: |
+        `ids` are the per-entry `id`s returned by `POST /playlist/load`, all of them, in the new order.
+        When they aren't exactly the playlist's entries (it was changed meanwhile) nothing is moved: 409.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [playlistname, ids]
+              properties:
+                playlistname: { type: string }
+                ids:
+                  type: array
+                  uniqueItems: true
+                  items: { type: integer }
+      responses:
+        "200": { $ref: "#/components/responses/EmptySuccess" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404":
+          description: No such playlist.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: The ids aren't the playlist's current entries.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
   /api/v1/playlist/new:
     post:
       tags: [Playlists]
@@ -5075,6 +5109,45 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
+    post:
+      tags: [Lyrics]
+      summary: Edit a track's lyrics
+      description: |
+        Kept on the server, for everyone; the music files are not changed and a rescan keeps the edit. Text with
+        `[mm:ss.xx]` lines is stored as synced lyrics (LRC), any other as plain; an empty text means the track
+        has no lyrics. Edited entries have the `source` `user`. Needs the user's file-modify right
+        (`lyricsEdit` in ping).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [filepath, text]
+              properties:
+                filepath: { type: string, description: "`<vpath>/<relpath>`" }
+                text: { type: string, maxLength: 200000 }
+      responses:
+        "200": { description: "The lyrics as they are now, in the shape GET returns (both containers may be empty)." }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { description: This user may not edit lyrics. }
+        "404": { description: No track matches `filepath` in the caller's libraries. }
+    delete:
+      tags: [Lyrics]
+      summary: Undo the edit of a track's lyrics
+      description: |
+        The lyrics are read from the file again (its tags, a .lrc / .txt beside it). Lyrics that came from a
+        provider are fetched again by the next backfill.
+      parameters:
+        - name: path
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: "The lyrics as they are now, in the shape GET returns (both containers may be empty)." }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { description: This user may not edit lyrics. }
+        "404": { description: No track matches `path` in the caller's libraries. }
 
   # ── Last.fm ──────────────────────────────────────────────────────────────
 

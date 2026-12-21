@@ -3,10 +3,10 @@
 // and larger, kept a third of the way down; a click on a line seeks there.
 // Plain lyrics are shown as they are.
 import { html, useEffect, useMemo, useRef, useState } from '../vendor/preact-htm.js';
-import { useStore } from '../store.js';
+import { app, useStore } from '../store.js';
 import * as P from '../player.js';
 import { playback } from '../player.js';
-import { Header, Empty, Spinner, Cover } from '../ui.js';
+import { Btn, Header, Empty, Spinner, Cover } from '../ui.js';
 import { server, trackTitle, trackArtist, trackCover } from '../util.js';
 
 // [mm:ss.xx] lines → [{ t (s), text }]; a line may carry several stamps.
@@ -59,6 +59,8 @@ export function Lyrics() {
   const current = useStore(playback, (s) => s.current);
   const path = current?.rawFilePath || null;
   const [state, setState] = useState({ loading: true });
+  const rev = useStore(app, (s) => s.lyricsRev);
+  const canEdit = useStore(app, (s) => !!s.features.lyricsEdit);
   useEffect(() => {
     if (!path || current?.federation) { setState({ loading: false, data: null }); return undefined; }
     let alive = true;
@@ -66,13 +68,15 @@ export function Lyrics() {
     fetchLyrics(path).then((data) => { if (alive) { setState({ loading: false, data }); } },
       () => { if (alive) { setState({ loading: false, error: true }); } });
     return () => { alive = false; };
-  }, [path]);
+  }, [path, rev]);
   const track = current ? { filepath: current.rawFilePath, metadata: current.metadata || {} } : null;
   const d = state.data;
   return html`<div class="screen">
     <${Header} title="Lyrics" sub=${d?.lines?.length ? 'SYNCED · CLICK A LINE TO JUMP THERE' : d?.plain ? 'PLAIN TEXT' : ''}>
       ${track ? html`<div class="ly-track"><${Cover} file=${trackCover(track)} class="mini-cover" />
         <div class="mini-text"><span>${trackTitle(track)}</span><small>${trackArtist(track)}</small></div></div>` : null}
+      ${track && canEdit && !current.federation && !state.loading ? html`<${Btn} icon="edit" title=${d ? 'Edit lyrics' : 'Add lyrics'}
+        onClick=${() => app.set({ lyricsEditor: track })}>${d ? 'Edit' : 'Add lyrics'}</${Btn}>` : null}
     </${Header}>
     ${!track ? html`<div class="scroll"><${Empty} icon="queue_music" title="Nothing playing">Lyrics of the playing track show here.</${Empty}></div>`
       : state.loading ? html`<${Spinner} />`

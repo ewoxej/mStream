@@ -253,6 +253,11 @@ const MSTREAMAPI = (() => {
     return req('POST', mstreamModule.currentServer.host + 'api/v1/playlist/rename', { oldName: oldName, newName: newName });
   }
 
+  // ids: every entry of the playlist, in the new order.
+  mstreamModule.reorderPlaylist =  (playlistname, ids) => {
+    return req('POST', mstreamModule.currentServer.host + 'api/v1/playlist/reorder', { playlistname: playlistname, ids: ids });
+  }
+
   mstreamModule.removePlaylistSong =  (lokiId) => {
     return req('POST', mstreamModule.currentServer.host + 'api/v1/playlist/remove-song', { lokiid: lokiId });
   }

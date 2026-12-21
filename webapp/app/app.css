@@ -1077,6 +1077,25 @@ html.pip-html, html.pip-html body { height: 100%; overflow: hidden; background: 
 .tag-grid .field input { background: var(--panel); }
 .tag-grid .field.bad input { box-shadow: inset 0 0 0 1px var(--danger, #e26d5a); }
 .tag-error { color: var(--danger, #e26d5a); }
+
+/* Lyrics editor (lyrics-editor.js) */
+.dialog.lyrics-editor { width: 620px; }
+.ly-edit { width: 100%; box-sizing: border-box; height: 46vh; min-height: 160px; padding: 12px 14px; border-radius: 10px; border: 0; background: var(--panel); color: inherit; box-shadow: inset 0 0 0 1px var(--border); outline: 0; font: 13px/1.65 var(--mono); resize: vertical; }
+.ly-edit:focus { box-shadow: inset 0 0 0 1px var(--accent-30); }
+.ly-edit-tools { display: flex; align-items: center; gap: 8px; }
+.ly-restore { margin-right: auto; }
+
+/* A playlist's order, edited (screens/playlists.js ReorderList) */
+.ro-list { padding: 10px 30px 28px; }
+.ro-row { display: flex; align-items: center; gap: 12px; padding: 0 12px 0 0; border-radius: 10px; user-select: none; -webkit-user-select: none; }
+.ro-row:hover { background: var(--panel); }
+.ro-row.slide { transition: transform .16s var(--ease); }
+.ro-row.lift { position: relative; z-index: 2; background: var(--chip); box-shadow: var(--shadow-pop), inset 0 0 0 1px var(--accent-30); }
+.ro-handle { width: 40px; height: 100%; flex: none; display: flex; align-items: center; justify-content: center; color: var(--tx3); cursor: grab; touch-action: none; border-radius: 10px; }
+.ro-row:hover .ro-handle, .ro-handle:focus-visible { color: var(--tx2); }
+.ro-row.lift .ro-handle { cursor: grabbing; color: var(--accent); }
+.ro-n { width: 26px; flex: none; text-align: right; font-family: var(--mono); font-size: 11px; color: var(--tx3); }
+@media (max-width: 760px) { .ro-list { padding: 6px 10px 20px; } .ro-row { gap: 10px; } }
 @media (max-width: 520px) { .tag-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* Peers (screens/peers.js) */

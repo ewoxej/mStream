@@ -113,6 +113,39 @@ export function setup(mstream) {
     res.json({});
   });
 
+  // ── Reorder playlist ────────────────────────────────────────────────────
+  //
+  // `ids` are the playlist's entries (the `id`s /playlist/load returns) in
+  // their new order. It must be the whole playlist: when a track was added or
+  // removed meanwhile (another tab, the app) the order is refused with 409
+  // rather than guessed, and nothing changes.
+
+  mstream.post('/api/v1/playlist/reorder', (req, res) => {
+    const schema = Joi.object({
+      playlistname: Joi.string().required(),
+      ids: Joi.array().items(Joi.number().integer()).unique().required()
+    });
+    const { value } = joiValidate(schema, req.body);
+
+    const playlist = d().prepare(
+      'SELECT id FROM playlists WHERE name = ? AND user_id = ?'
+    ).get(value.playlistname, req.user.id);
+    if (!playlist) { throw new WebError('Playlist not found', 404); }
+
+    db.transaction(() => {
+      const have = new Set(d().prepare(
+        'SELECT id FROM playlist_tracks WHERE playlist_id = ?'
+      ).all(playlist.id).map(r => r.id));
+      if (have.size !== value.ids.length || !value.ids.every(id => have.has(id))) {
+        throw new WebError('The playlist has changed, load it again', 409);
+      }
+      const move = d().prepare('UPDATE playlist_tracks SET position = ? WHERE id = ?');
+      value.ids.forEach((id, i) => move.run(i, id));
+    });
+
+    res.json({});
+  });
+
   // ── Create playlist ─────────────────────────────────────────────────────
 
   mstream.post('/api/v1/playlist/new', (req, res) => {

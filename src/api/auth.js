@@ -141,7 +141,8 @@ export function setup(mstream) {
 function sharedRequestAllowed(req, files) {
   if (req.path === '/api/v1/download/shared') { return true; }
   if (req.path === '/api/v1/lyrics') {
-    return typeof req.query?.path === 'string' && files.has(req.query.path.trim().replace(/^\/+/, ''));
+    // Reading only: the same path also edits them (POST / DELETE).
+    return req.method === 'GET' && typeof req.query?.path === 'string' && files.has(req.query.path.trim().replace(/^\/+/, ''));
   }
   if (req.path.startsWith('/album-art/')) { return true; }
   if (req.path === '/api/v1/db/metadata') {

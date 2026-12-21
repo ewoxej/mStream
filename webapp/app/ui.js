@@ -307,6 +307,9 @@ export function trackMenuItems(tracks, extra = []) {
   if (one && !one.federation && features.tagEdit) {
     items.push({ label: 'Edit tags…', icon: 'edit', tone: 'state', onClick: () => app.set({ tagEditor: one }) });
   }
+  if (one && !one.federation && features.lyricsEdit) {
+    items.push({ label: 'Edit lyrics…', icon: 'subtitles', tone: 'state', onClick: () => app.set({ lyricsEditor: one }) });
+  }
   if (one) {
     items.push('sep');
     const folder = one.filepath.split('/').slice(0, -1).join('/');

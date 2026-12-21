@@ -99,6 +99,8 @@ export const app = createStore({
   menu: null,           // open context menu: { x, y, items }
   dialog: null,         // open prompt dialog
   tagEditor: null,      // the track whose tags are being edited (tag-editor.js)
+  lyricsEditor: null,   // the track whose lyrics are being edited (lyrics-editor.js)
+  lyricsRev: 0,         // goes up when lyrics were edited: they are read again
   peerGet: null,        // { track, scope }: a peer's track to copy into this library (main.js PeerGetLayer)
   toasts: [],
 });

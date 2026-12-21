@@ -131,13 +131,17 @@ export function cacheStats() {
   return out;
 }
 
+// Lyrics edited by hand (api/lyrics.js) live in this table too, as `source`
+// 'user' rows. They are user data, not a cache: no sweep here drops them.
+const NOT_EDITED = "COALESCE(source, '') != 'user'";
+
 /**
- * Drop every cache row. Called by the admin "purge all" button — useful
+ * Drop every cache row (hand-edited lyrics stay). Called by the admin "purge all" button — useful
  * after a metadata cleanup to force the backfill to re-attempt tracks
  * it had cached as a miss. Returns the number of rows deleted.
  */
 export function purgeAll() {
-  const r = db.getDB().prepare('DELETE FROM lyrics_cache').run();
+  const r = db.getDB().prepare(`DELETE FROM lyrics_cache WHERE ${NOT_EDITED}`).run();
   return r.changes;
 }
 
@@ -153,7 +157,7 @@ export function purgeOrphans() {
   try {
     const r = db.getDB().prepare(`
       DELETE FROM lyrics_cache
-      WHERE audio_hash NOT IN (
+      WHERE ${NOT_EDITED} AND audio_hash NOT IN (
         SELECT audio_hash FROM tracks WHERE audio_hash IS NOT NULL
         UNION
         SELECT file_hash  FROM tracks WHERE file_hash  IS NOT NULL
@@ -167,7 +171,7 @@ export function purgeOrphans() {
     // evict→re-backfill treadmill.
     const s = db.getDB().prepare(`
       DELETE FROM lyrics_cache
-      WHERE EXISTS (
+      WHERE ${NOT_EDITED} AND EXISTS (
         SELECT 1 FROM tracks t
         WHERE (t.audio_hash = lyrics_cache.audio_hash OR t.file_hash = lyrics_cache.audio_hash)
           AND (t.lyrics_synced_lrc IS NOT NULL OR t.lyrics_embedded IS NOT NULL)

@@ -74,6 +74,10 @@ describe('share links', () => {
     assert.equal((await call('POST', '/api/v1/db/metadata/batch', share.token, [inList, notInList])).status, 401);
     assert.equal((await call('POST', '/api/v1/db/random-songs', share.token, { limit: 1 })).status, 401);
     assert.equal((await call('GET', `/api/v1/lyrics?path=${encodeURIComponent(notInList)}`, share.token)).status, 401);
+    // Reading lyrics doesn't mean editing them, even of the playlist's own files.
+    const lyrics = `/api/v1/lyrics?path=${encodeURIComponent(inList)}`;
+    assert.equal((await call('POST', lyrics, share.token, { filepath: inList, text: 'x' })).status, 401);
+    assert.equal((await call('DELETE', lyrics, share.token)).status, 401);
     assert.equal((await call('GET', '/api/v1/share', share.token)).status, 401);
   });
 

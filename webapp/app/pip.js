@@ -57,19 +57,21 @@ export function mountPip(w) {
 // Synced lyrics of the playing track, or null (plain text or none).
 const lyricsCache = new Map();
 function useSyncedLines(path) {
-  const [lines, setLines] = useState(() => lyricsCache.get(path) || null);
+  const rev = useStore(app, (s) => s.lyricsRev);
+  const key = `${rev}|${path}`;   // edited lyrics are read again
+  const [lines, setLines] = useState(() => lyricsCache.get(key) || null);
   useEffect(() => {
     if (!path) { setLines(null); return undefined; }
-    if (lyricsCache.has(path)) { setLines(lyricsCache.get(path)); return undefined; }
+    if (lyricsCache.has(key)) { setLines(lyricsCache.get(key)); return undefined; }
     let alive = true;
     setLines(null);
     fetchLyrics(path).then((d) => {
       const l = d?.lines?.length ? d.lines : null;
-      lyricsCache.set(path, l);
+      lyricsCache.set(key, l);
       if (alive) { setLines(l); }
     }, () => { if (alive) { setLines(null); } });
     return () => { alive = false; };
-  }, [path]);
+  }, [key]);
   return lines;
 }
 

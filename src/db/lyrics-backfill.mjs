@@ -116,6 +116,9 @@ function selectEligibleTracks() {
        AND t.title IS NOT NULL AND TRIM(t.title) != ''
        AND t.artist_id IS NOT NULL AND ar.name IS NOT NULL
        AND COALESCE(t.audio_hash, t.file_hash) IS NOT NULL
+       -- Lyrics a user removed by hand (api/lyrics.js: a 'user' row with no
+       -- text) stay removed.
+       AND NOT (COALESCE(lc.source, '') = 'user' AND lc.synced_lrc IS NULL AND lc.plain IS NULL)
        AND (
             lc.audio_hash IS NULL
             -- A 'hit' for this hash means a twin already fetched it: this
